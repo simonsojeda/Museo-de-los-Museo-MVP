@@ -1,0 +1,31 @@
+server:
+  address: ${MUSEO_BIND_ADDRESS:127.0.0.1}
+  port: 8081
+spring:
+  application:
+    name: ms-usuarios
+  mvc:
+    problemdetails:
+      enabled: true
+  datasource:
+    url: "jdbc:mysql://${MYSQL_HOST:127.0.0.1}:${MYSQL_PORT:3306}/museo_usuarios?connectionTimeZone=UTC"
+    username: ${MYSQL_USER:museo_app}
+    password: ${MYSQL_PASSWORD}
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: validate
+    properties:
+      hibernate.jdbc.time_zone: UTC
+eureka:
+  client:
+    service-url:
+      defaultZone: ${EUREKA_URL:http://localhost:8761/eureka/}
+    registry-fetch-interval-seconds: 5
+  instance:
+    prefer-ip-address: true
+    ip-address: ${MUSEO_INSTANCE_IP:127.0.0.1}
+    lease-renewal-interval-in-seconds: 10
+museo:
+  jwt-secret: ${MUSEO_JWT_SECRET}
+  demo-password: ${MUSEO_DEMO_PASSWORD:}
