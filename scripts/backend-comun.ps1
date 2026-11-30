@@ -31,7 +31,11 @@ function Get-MuseoProceso {
 
 function Get-MuseoProcesos {
     if (Test-Path $PidsMuseo) {
-        Get-Content $PidsMuseo -Raw | ConvertFrom-Json
+        $registros = Get-Content $PidsMuseo -Raw | ConvertFrom-Json
+        # Windows PowerShell puede devolver el arreglo JSON como un solo objeto.
+        foreach ($registro in $registros) {
+            $registro
+        }
     }
 }
 
