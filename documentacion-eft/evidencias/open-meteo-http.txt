@@ -1,0 +1,1 @@
+HTTP 200 · Open-Meteo · America/Santiago · campos y unidades presentes

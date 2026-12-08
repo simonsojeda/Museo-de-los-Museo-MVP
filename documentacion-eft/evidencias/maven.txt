@@ -1,0 +1,18 @@
+eureka-server
+[INFO] No tests to run.
+[INFO] BUILD SUCCESS
+api-gateway
+[INFO] No tests to run.
+[INFO] BUILD SUCCESS
+ms-usuarios
+[INFO] Tests run: 1, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 5.662 s -- in cl.duoc.museo.usuarios.service.UsuarioServiceTest
+[INFO] Tests run: 1, Failures: 0, Errors: 0, Skipped: 0
+[INFO] BUILD SUCCESS
+ms-catalogo
+[INFO] Tests run: 1, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 4.483 s -- in cl.duoc.museo.catalogo.service.CatalogoServiceTest
+[INFO] Tests run: 1, Failures: 0, Errors: 0, Skipped: 0
+[INFO] BUILD SUCCESS
+ms-productos
+[INFO] Tests run: 1, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 1.404 s -- in cl.duoc.museo.productos.service.ProductoServiceTest
+[INFO] Tests run: 1, Failures: 0, Errors: 0, Skipped: 0
+[INFO] BUILD SUCCESS

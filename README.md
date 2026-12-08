@@ -1,60 +1,46 @@
 # Museo de los Museos
 
-Proyecto académico de Duoc UC para **DSY1105 · Evaluación 3 / Parcial 4**. Android combina museos virtuales, cursos y artículos, con solicitudes y envíos simulados en CLP. El proyecto incluye las 15 pantallas del MVP, tres perfiles y cinco aplicaciones Spring Boot ejecutables.
+Examen Final Transversal de **DSY1105**, Desarrollo de Aplicaciones Móviles, Duoc UC. **Integrante: Simon Ojeda**.
 
-## Inicio en Windows
+La aplicación reúne fichas de museos virtuales, cursos y artículos, con mapa, lectura QR, favoritos, carrito, solicitudes académicas en CLP y avisos. La ficha muestra temperatura y humedad de Open-Meteo mediante Retrofit. El backend expone REST a través de Gateway y Eureka. El catálogo agregado consulta productos con OpenFeign.
 
-1. Instala JDK 17, XAMPP con MariaDB y phpMyAdmin, Android Studio y Android SDK 35. Configura las bases y variables como indica [INSTALACION.md](INSTALACION.md).
-2. Desde la raíz, ejecuta en PowerShell.
+## Funciones y perfiles
 
-   ```powershell
-   .\scripts\iniciar-backend.ps1
-   .\scripts\verificar-backend.ps1 -ConSesionDemo
-   ```
-3. Abre esta carpeta en Android Studio, sincroniza Gradle, inicia un emulador y ejecuta la variante **debug** de `app`.
-4. Al terminar, ejecuta `.\scripts\detener-backend.ps1`. MariaDB conserva los datos.
+| Perfil | Cuenta ficticia | Permisos principales |
+|---|---|---|
+| Cliente | `cliente@demo.cl` | Favoritos, carrito, inscripciones y solicitudes propias. |
+| Investigador | `investigador@demo.cl` | Crear, editar y eliminar fichas de museos. |
+| Curador | `curador@demo.cl` | Gestionar fichas y publicar avisos. |
+| Administrador | `admin@demo.cl` | Gestionar fichas, productos, avisos y estados de solicitudes. |
 
-## Proyectos
+El registro público asigna Cliente. Los perfiles de ensayo se crean con `MUSEO_DEMO_PASSWORD` en la primera ejecución que tenga esa variable. En el perfil se modifica el nombre y las preferencias. La recuperación de contraseña sigue pendiente.
 
-Los cinco proyectos Maven se encuentran en [backend](backend/README.md). Android Studio abre el proyecto desde la raíz.
+Las 15 pantallas son bienvenida, inicio de sesión, registro, inicio, mapa, ficha de museo, escáner, resultado QR, catálogo, detalle de producto, favoritos, carrito, solicitudes, avisos y perfil. La cámara usa ZXing y el mapa usa OpenStreetMap y ubicación cuando hay permiso. Room mantiene una caché pública y el historial QR. Las operaciones compartidas persisten en MySQL.
 
-| Proyecto | Puerto | Responsabilidad | Base |
-|---|---:|---|---|
-| `eureka-server` | 8761 | Registro y descubrimiento | — |
-| `api-gateway` | 8080 | Entrada de la aplicación Android | — |
-| `ms-usuarios` | 8081 | Sesión, roles, perfil, preferencias y avisos | `museo_usuarios` |
-| `ms-catalogo` | 8082 | Museos, favoritos y catálogo público agregado | `museo_catalogo` |
-| `ms-productos` | 8083 | Artículos, cursos, carrito, stock y solicitudes | `museo_productos` |
+## Ejecutar
 
-Android usa Kotlin, Compose, MVVM, Retrofit y Room. Retrofit envía solicitudes al Gateway. El Gateway resuelve los servicios con Eureka y Spring Cloud LoadBalancer. Cuando recibe `GET /api/catalog`, `ms-catalogo` llama a `ms-productos` con OpenFeign por nombre de servicio.
+1. Instala **JDK 17, MySQL 8.4, Android Studio y SDK 35**. Ejecuta los SQL de `database/` y configura las variables de la [guía de instalación](documentacion-eft/GUIA_INSTALACION.md). Incluye las credenciales únicamente en tu entorno de ejecución.
+2. Desde la raíz, ejecuta `./scripts/iniciar-backend.ps1 -Base mysql` y `./scripts/verificar-backend.ps1 -ConSesionDemo`. El script inicia Eureka, usuarios, catálogo, productos y Gateway.
+3. Abre la raíz en Android Studio, configura Gradle con JDK 17 y ejecuta `app` en variante `debug`. El emulador conecta con `http://10.0.2.2:8080/`.
+4. Ejecuta `./gradlew.bat :app:testDebugUnitTest :app:verificarCoberturaLogica`. Consulta [los resultados comprobados y su alcance](documentacion-eft/INFORME_PRUEBAS_UNITARIAS.md).
+5. Cuando termines, ejecuta `./scripts/detener-backend.ps1`.
 
-### Cuentas de demostración
+| Aplicación | Puerto local | Datos |
+|---|---:|---|
+| Eureka | 8761 | Registro de servicios |
+| API Gateway | 8080 | Enrutamiento |
+| Usuarios | 8081 | `museo_usuarios` |
+| Catálogo | 8082 | `museo_catalogo` |
+| Productos | 8083 | `museo_productos` |
+| MySQL | 3306 | Tres esquemas |
 
-| Perfil | Correo |
-|---|---|
-| Cliente | `cliente@demo.cl` |
-| Administrador | `admin@demo.cl` |
-| Investigador | `investigador@demo.cl` |
+## Código y evidencia
 
-La clave de cada cuenta se toma de `MUSEO_DEMO_PASSWORD` al crearla por primera vez. El registro desde Android crea cuentas Cliente. Usa datos personales ficticios. Las solicitudes, precios y cotizaciones son académicos. Se incluye OpenStreetMap para el mapa y ZXing para cámara y QR manual. La ficha consulta temperatura y humedad reales a Open-Meteo mediante un cliente Retrofit HTTPS independiente. Los QR de demostración están en [docs/qr_pruebas](docs/qr_pruebas).
+- `app/` contiene Kotlin, Compose Material 3, ViewModels, repositorios, Retrofit, Room, animaciones y pruebas.
+- `backend/` contiene cinco aplicaciones Maven independientes, Spring Boot, Eureka, Gateway, JPA, Flyway y Swagger en los tres servicios de negocio.
+- `database/` contiene la preparación de MySQL. `scripts/` contiene arranque, parada y verificaciones.
+- [Arquitectura MVVM y diagrama de integración](documentacion-eft/ARQUITECTURA_DEL_SISTEMA.md) · [REST, Swagger y Open-Meteo](documentacion-eft/ENDPOINTS_BACKEND.md) · [Rúbrica](documentacion-eft/MATRIZ_CUMPLIMIENTO_EFT.md).
+- [Firma y generación del APK](documentacion-eft/GUIA_GENERACION_APK.md). El APK oficial se adjuntará después de que Simon genere y verifique personalmente la firma académica.
+- [Tablero Trello](https://trello.com/b/WLWXs7FH/museoappmovil) · [Historial y colaboración](documentacion-eft/REGISTRO_DE_CAMBIOS.md).
 
-## Lectura y defensa
-
-- [Instalación en Windows, configuración de red y firma](INSTALACION.md)
-- [Arquitectura y transición desde Room](ARQUITECTURA.md)
-- [Rutas HTTP, roles y Swagger](ENDPOINTS.md)
-- [Ejecución de pruebas y resultados](PRUEBAS.md)
-- [Guía de defensa](GUIA_DEFENSA.md)
-- [Informe de modificaciones](INFORME_CAMBIOS.md)
-- [Matriz de auditoría y cumplimiento provisional](MATRIZ_AUDITORIA.md)
-- [Validación por pantalla](docs/VALIDACION_PANTALLAS.md)
-
-`mock_api/`, el material de planificación y la trazabilidad original quedan como referencia histórica del MVP. El arranque actual usa Spring Boot con MariaDB por defecto y admite MySQL como alternativa.
-
-## Solución de problemas frecuentes
-
-- **SQL no responde.** Confirma la versión y puerto en phpMyAdmin. Si hay dos servidores SQL en el mismo equipo, selecciona el puerto real con `MYSQL_PORT` y el modo correcto con `-Base`.
-- **Gateway devuelve 503.** Ejecuta `.\scripts\verificar-backend.ps1` y comprueba Eureka y `.backend-run/`.
-- **Android no encuentra el Gateway.** Usa un emulador y la variante `debug` para `10.0.2.2:8080`. El anfitrión debe poder abrir `http://localhost:8080/actuator/health`.
-- **Clima sin conexión.** El bloque Open-Meteo necesita Internet desde Android. Pulsa **Actualizar clima** cuando se recupere el acceso. Los datos de la ficha vienen del Gateway.
-- **APK de versión distinta.** Android exige la misma clave para actualizar una instalación. Exporta la base anterior antes de desinstalar si necesitas sus datos.
+Si el Gateway devuelve 503, comprueba Eureka y los logs de `.backend-run/`. Si el emulador no conecta, abre primero `http://localhost:8080/actuator/health` desde el anfitrión. Si falla MySQL, revisa `MYSQL_PORT`, el host de `museo_app` y los permisos. Si falla Open-Meteo, comprueba Internet en el emulador y usa **Actualizar clima**.

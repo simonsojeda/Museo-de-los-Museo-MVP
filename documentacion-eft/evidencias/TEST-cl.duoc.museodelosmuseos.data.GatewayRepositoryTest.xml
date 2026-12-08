@@ -1,0 +1,8 @@
+<?xml version='1.0' encoding='utf-8'?>
+<testsuite name="cl.duoc.museodelosmuseos.data.GatewayRepositoryTest" tests="5" skipped="0" failures="0" errors="0" timestamp="2026-12-08T23:43:22" hostname="2d09c2674a56" time="4.568">
+  <testcase name="catalogoCompletoReemplazaCacheUnaVezYFalloParcialLaConserva" classname="cl.duoc.museodelosmuseos.data.GatewayRepositoryTest" time="3.362" />
+  <testcase name="favoritosCarritoSolicitudesYNoticesDeleganConTiposCorrectos" classname="cl.duoc.museodelosmuseos.data.GatewayRepositoryTest" time="0.46" />
+  <testcase name="loginRegistroPerfilYPreferenciasGestionanTokenYDto" classname="cl.duoc.museodelosmuseos.data.GatewayRepositoryTest" time="0.346" />
+  <testcase name="historialQrDelegaEnPersistenciaLocal" classname="cl.duoc.museodelosmuseos.data.GatewayRepositoryTest" time="0.044" />
+  <testcase name="altaYEdicionEligenRutaSegunIdYConservanRespuesta" classname="cl.duoc.museodelosmuseos.data.GatewayRepositoryTest" time="0.356" />
+  </testsuite>

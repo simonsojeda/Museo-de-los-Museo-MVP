@@ -1,0 +1,1 @@
+Retrofit de producción deserializó una lectura real de Open-Meteo

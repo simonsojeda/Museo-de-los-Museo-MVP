@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>SessionCipher.kt</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">app</a> &gt; <a href="index.source.html" class="el_package">cl.duoc.museodelosmuseos.data</a> &gt; <span class="el_source">SessionCipher.kt</span></div><h1>SessionCipher.kt</h1><pre class="source lang-java linenums">package cl.duoc.museodelosmuseos.data
+
+import java.util.Base64
+import javax.crypto.Cipher
+import javax.crypto.SecretKey
+import javax.crypto.spec.GCMParameterSpec
+
+<span class="fc" id="L8">internal data class EncryptedSession(val token: String, val iv: String)</span>
+
+internal object SessionCipher {
+    private const val transformation = &quot;AES/GCM/NoPadding&quot;
+
+    fun encrypt(key: SecretKey, token: String): EncryptedSession {
+<span class="fc" id="L14">        val cipher = Cipher.getInstance(transformation)</span>
+<span class="fc" id="L15">        cipher.init(Cipher.ENCRYPT_MODE, key)</span>
+<span class="fc" id="L16">        val encoder = Base64.getEncoder()</span>
+<span class="fc" id="L17">        return EncryptedSession(encoder.encodeToString(cipher.doFinal(token.toByteArray(Charsets.UTF_8))),</span>
+<span class="fc" id="L18">            encoder.encodeToString(cipher.iv))</span>
+    }
+
+    fun decrypt(key: SecretKey, session: EncryptedSession): String {
+<span class="fc" id="L22">        val decoder = Base64.getDecoder()</span>
+<span class="fc" id="L23">        val cipher = Cipher.getInstance(transformation)</span>
+<span class="fc" id="L24">        cipher.init(Cipher.DECRYPT_MODE, key, GCMParameterSpec(128, decoder.decode(session.iv)))</span>
+<span class="fc" id="L25">        return cipher.doFinal(decoder.decode(session.token)).toString(Charsets.UTF_8)</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.13.202504020838</span></div></body></html>

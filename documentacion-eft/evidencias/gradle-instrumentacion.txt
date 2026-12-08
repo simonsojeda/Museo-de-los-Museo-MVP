@@ -1,0 +1,2 @@
+> Task :app:assembleDebugAndroidTest
+BUILD SUCCESSFUL in 1m 5s

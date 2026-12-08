@@ -1,0 +1,6 @@
+<?xml version='1.0' encoding='utf-8'?>
+<testsuite name="cl.duoc.museodelosmuseos.data.WeatherViewModelTest" tests="3" skipped="0" failures="0" errors="0" timestamp="2026-12-08T23:43:28" hostname="2d09c2674a56" time="8.948">
+  <testcase name="distingueHttpRedDatosInvalidosYPermiteRecuperacion" classname="cl.duoc.museodelosmuseos.data.WeatherViewModelTest" time="0.061" />
+  <testcase name="emiteCargaEvitaDuplicadosYCancelaConsultaQueYaNoCorresponde" classname="cl.duoc.museodelosmuseos.data.WeatherViewModelTest" time="0.012" />
+  <testcase name="solicitaAlRepositorioLasCoordenadasSeleccionadas" classname="cl.duoc.museodelosmuseos.data.WeatherViewModelTest" time="8.875" />
+  </testsuite>

@@ -1,0 +1,7 @@
+> Task :app:testDebugUnitTest
+> Task :app:reporteCoberturaLogica
+> Task :app:verificarCoberturaLogica
+> Task :app:assembleDebug
+> Task :app:assembleRelease
+> Task :app:assembleLocalDemo
+BUILD SUCCESSFUL in 6m 33s

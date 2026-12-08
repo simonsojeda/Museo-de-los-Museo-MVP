@@ -1,0 +1,74 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>Rules.kt</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">app</a> &gt; <a href="index.source.html" class="el_package">cl.duoc.museodelosmuseos.domain</a> &gt; <span class="el_source">Rules.kt</span></div><h1>Rules.kt</h1><pre class="source lang-java linenums">package cl.duoc.museodelosmuseos.domain
+
+import cl.duoc.museodelosmuseos.data.CartEntity
+import cl.duoc.museodelosmuseos.data.ProductEntity
+import java.util.Locale
+
+/** Validaciones independientes de Compose, aptas para pruebas unitarias. */
+object Validators {
+<span class="fc" id="L9">    fun name(value: String): String? = when {</span>
+<span class="fc bfc" id="L10" title="All 2 branches covered.">        value.trim().length &lt; 3 -&gt; &quot;Ingresa al menos 3 caracteres&quot;</span>
+<span class="fc" id="L11">        else -&gt; null</span>
+<span class="fc" id="L12">    }</span>
+<span class="fc" id="L13">    fun email(value: String): String? = when {</span>
+<span class="fc bfc" id="L14" title="All 2 branches covered.">        !Regex(&quot;^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\\.[A-Za-z]{2,}$&quot;).matches(value.trim()) -&gt; &quot;Ingresa un correo válido&quot;</span>
+<span class="fc" id="L15">        else -&gt; null</span>
+<span class="fc" id="L16">    }</span>
+<span class="fc" id="L17">    fun password(value: String): String? = when {</span>
+<span class="fc bfc" id="L18" title="All 2 branches covered.">        value.length &lt; 8 -&gt; &quot;La contraseña requiere 8 caracteres o más&quot;</span>
+<span class="fc" id="L19">        else -&gt; null</span>
+<span class="fc" id="L20">    }</span>
+<span class="fc" id="L21">    fun museumText(value: String, limit: Int, minimum: Int = 1): String? =</span>
+<span class="fc bfc" id="L22" title="All 6 branches covered.">        if (value.trim().length in minimum..limit) null else &quot;Ingresa entre $minimum y $limit caracteres&quot;</span>
+
+    fun coordinate(value: String, limit: Double): String? {
+<span class="fc" id="L25">        val coordinate = value.trim().toDoubleOrNull()</span>
+<span class="fc bfc" id="L26" title="All 4 branches covered.">        return if (coordinate != null &amp;&amp; coordinate in -limit..limit) null</span>
+<span class="fc" id="L27">        else &quot;Ingresa un número entre -${limit.toInt()} y ${limit.toInt()}&quot;</span>
+    }
+
+<span class="fc" id="L30">    fun positiveInt(value: String): String? = when {</span>
+<span class="fc bfc" id="L31" title="All 4 branches covered.">        value.toIntOrNull() == null || value.toInt() &lt; 0 -&gt; &quot;Ingresa un número mayor o igual a 0&quot;</span>
+<span class="fc" id="L32">        else -&gt; null</span>
+<span class="fc" id="L33">    }</span>
+}
+
+<span class="pc" id="L36">data class ShippingQuote(val shipping: Int, val total: Int, val description: String)</span>
+
+/** Reglas 100% FICTICIAS para fines académicos; pesos en kg, montos en CLP. */
+object ShippingCalculator {
+    fun calculate(subtotal: Int, totalKg: Double, zone: String, express: Boolean): ShippingQuote {
+<span class="fc bfc" id="L41" title="All 6 branches covered.">        require(subtotal &gt;= 0 &amp;&amp; totalKg &gt;= 0.0)</span>
+<span class="fc bfc" id="L42" title="All 2 branches covered.">        val destination = ShippingZone.entries.firstOrNull { it.label == zone }</span>
+<span class="fc" id="L43">            ?: throw IllegalArgumentException(&quot;Destino no admitido&quot;)</span>
+<span class="fc" id="L44">        val normal = destination.base + kotlin.math.ceil(totalKg * destination.perKg).toInt()</span>
+<span class="fc bfc" id="L45" title="All 2 branches covered.">        val shipping = if (express) kotlin.math.ceil(normal * 1.6).toInt() else normal</span>
+<span class="fc" id="L46">        return ShippingQuote(shipping, subtotal + shipping, &quot;Tarifa simulada; no constituye cotización real&quot;)</span>
+    }
+}
+<span class="fc" id="L49">fun money(value: Int): String = &quot;$&quot; + String.format(Locale(&quot;es&quot;, &quot;CL&quot;), &quot;%,d&quot;, value)</span>
+
+<span class="fc" id="L51">enum class ShippingZone(val label: String, val base: Int, val perKg: Int) {</span>
+<span class="fc" id="L52">    METROPOLITANA(&quot;Chile - Metropolitana&quot;, 3500, 1200),</span>
+<span class="fc" id="L53">    REGIONES(&quot;Chile - Regiones&quot;, 6500, 1200),</span>
+<span class="fc" id="L54">    AMERICA(&quot;Internacional - América&quot;, 18000, 4400),</span>
+<span class="fc" id="L55">    EUROPA(&quot;Internacional - Europa&quot;, 28000, 4400)</span>
+}
+
+<span class="fc" id="L58">data class CartTotals(</span>
+<span class="fc" id="L59">    val entries: List&lt;Pair&lt;ProductEntity, Int&gt;&gt;,</span>
+<span class="fc" id="L60">    val missing: List&lt;CartEntity&gt;,</span>
+<span class="fc" id="L61">    val subtotal: Int,</span>
+<span class="fc" id="L62">    val weight: Double,</span>
+<span class="fc" id="L63">    val quote: ShippingQuote</span>
+)
+
+fun cartTotals(products: List&lt;ProductEntity&gt;, lines: List&lt;CartEntity&gt;, zone: ShippingZone, express: Boolean): CartTotals {
+<span class="fc" id="L67">    val productById = products.associateBy { it.id }</span>
+<span class="fc bfc" id="L68" title="All 2 branches covered.">    val missing = lines.filter { it.productId !in productById }</span>
+<span class="fc bfc" id="L69" title="All 2 branches covered.">    val entries = lines.mapNotNull { line -&gt; productById[line.productId]?.let { it to line.quantity } }</span>
+<span class="fc bfc" id="L70" title="All 2 branches covered.">    val subtotal = entries.sumOf { (product, quantity) -&gt; product.price * quantity }</span>
+<span class="fc bfc" id="L71" title="All 2 branches covered.">    val weight = entries.sumOf { (product, quantity) -&gt; product.weightKg * quantity }</span>
+<span class="fc" id="L72">    return CartTotals(entries, missing, subtotal, weight, ShippingCalculator.calculate(subtotal, weight, zone.label, express))</span>
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.13.202504020838</span></div></body></html>

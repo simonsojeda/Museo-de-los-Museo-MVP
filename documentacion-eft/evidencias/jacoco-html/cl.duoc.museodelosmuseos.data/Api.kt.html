@@ -1,0 +1,109 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>Api.kt</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">app</a> &gt; <a href="index.source.html" class="el_package">cl.duoc.museodelosmuseos.data</a> &gt; <span class="el_source">Api.kt</span></div><h1>Api.kt</h1><pre class="source lang-java linenums">package cl.duoc.museodelosmuseos.data
+
+import okhttp3.OkHttpClient
+import okhttp3.HttpUrl.Companion.toHttpUrl
+import retrofit2.Retrofit
+import retrofit2.converter.gson.GsonConverterFactory
+import retrofit2.http.*
+
+<span class="pc" id="L9">data class LoginDto(val email: String, val password: String, val role: String)</span>
+<span class="pc" id="L10">data class RegisterDto(val displayName: String, val email: String, val password: String, val avatar: Int)</span>
+<span class="fc" id="L11">data class SessionDto(val token: String, val user: UserProfile)</span>
+<span class="pc" id="L12">data class RenameDto(val displayName: String)</span>
+<span class="pc" id="L13">data class PreferencesDto(val notifications: Boolean, val reduceMotion: Boolean, val language: String) {</span>
+<span class="fc" id="L14">    fun forUser(id: Int) = PreferenceEntity(id, notifications, reduceMotion, language)</span>
+}
+<span class="pc" id="L16">data class NoticeInputDto(val title: String, val message: String)</span>
+<span class="pc" id="L17">data class QuantityDto(val quantity: Int)</span>
+<span class="fc" id="L18">data class CheckoutDto(val zone: String, val express: Boolean, val operationId: String)</span>
+<span class="pc" id="L19">data class EnrollmentDto(val productId: Int, val operationId: String)</span>
+<span class="pc" id="L20">data class StatusDto(val status: String)</span>
+
+<span class="fc" id="L22">data class MuseumInputDto(</span>
+<span class="pc" id="L23">    val name: String, val country: String, val city: String, val description: String,</span>
+<span class="pc" id="L24">    val project: String, val lat: Double, val lon: Double, val virtualUrl: String, val featured: Boolean</span>
+) {
+    companion object {
+<span class="fc" id="L27">        fun from(value: MuseumEntity) = with(value) {</span>
+<span class="fc" id="L28">            MuseumInputDto(name, country, city, description, project, lat, lon, virtualUrl, featured)</span>
+<span class="fc" id="L29">        }</span>
+    }
+}
+
+<span class="fc" id="L33">data class MuseumDto(</span>
+<span class="pc" id="L34">    val id: Int, val name: String, val country: String, val city: String, val description: String,</span>
+<span class="pc" id="L35">    val project: String, val lat: Double, val lon: Double, val virtualUrl: String, val featured: Boolean</span>
+) {
+<span class="fc" id="L37">    fun toEntity() = MuseumEntity(id, name, country, city, description, project, lat, lon, virtualUrl, featured)</span>
+}
+
+<span class="fc" id="L40">data class ProductInputDto(</span>
+<span class="pc" id="L41">    val title: String, val category: String, val description: String, val price: Int,</span>
+<span class="pc" id="L42">    val stock: Int, val weightKg: Double, val imageKind: String, val active: Boolean</span>
+) {
+    companion object {
+<span class="fc" id="L45">        fun from(value: ProductEntity) = with(value) {</span>
+<span class="fc" id="L46">            ProductInputDto(title, category, description, price, stock, weightKg, imageKind, active)</span>
+<span class="fc" id="L47">        }</span>
+    }
+}
+
+<span class="fc" id="L51">data class ProductDto(</span>
+<span class="pc" id="L52">    val id: Int, val title: String, val category: String, val description: String, val price: Int,</span>
+<span class="pc" id="L53">    val stock: Int, val weightKg: Double, val imageKind: String, val active: Boolean</span>
+) {
+<span class="fc" id="L55">    fun toEntity() = ProductEntity(id, title, category, description, price, stock, weightKg, imageKind, active)</span>
+}
+
+interface MuseoApi {
+    @POST(&quot;api/auth/login&quot;) suspend fun login(@Body input: LoginDto): SessionDto
+    @POST(&quot;api/auth/register&quot;) suspend fun register(@Body input: RegisterDto): SessionDto
+    @GET(&quot;api/profile&quot;) suspend fun profile(): UserProfile
+    @PUT(&quot;api/profile&quot;) suspend fun rename(@Body input: RenameDto): UserProfile
+    @GET(&quot;api/profile/preferences&quot;) suspend fun preferences(): PreferencesDto
+    @PUT(&quot;api/profile/preferences&quot;) suspend fun preferences(@Body input: PreferencesDto): PreferencesDto
+
+    @GET(&quot;api/museums&quot;) suspend fun museums(): List&lt;MuseumDto&gt;
+    @GET(&quot;api/museums/{id}&quot;) suspend fun museum(@Path(&quot;id&quot;) id: Int): MuseumDto
+    @POST(&quot;api/museums&quot;) suspend fun createMuseum(@Body input: MuseumInputDto): MuseumDto
+    @PUT(&quot;api/museums/{id}&quot;) suspend fun updateMuseum(@Path(&quot;id&quot;) id: Int, @Body input: MuseumInputDto): MuseumDto
+    @DELETE(&quot;api/museums/{id}&quot;) suspend fun deleteMuseum(@Path(&quot;id&quot;) id: Int)
+
+    @GET(&quot;api/catalog&quot;) suspend fun catalog(): List&lt;ProductDto&gt;
+    @GET(&quot;api/products/{id}&quot;) suspend fun product(@Path(&quot;id&quot;) id: Int): ProductDto
+    @GET(&quot;api/products/manage&quot;) suspend fun managedProducts(): List&lt;ProductDto&gt;
+    @POST(&quot;api/products&quot;) suspend fun createProduct(@Body input: ProductInputDto): ProductDto
+    @PUT(&quot;api/products/{id}&quot;) suspend fun updateProduct(@Path(&quot;id&quot;) id: Int, @Body input: ProductInputDto): ProductDto
+    @DELETE(&quot;api/products/{id}&quot;) suspend fun deleteProduct(@Path(&quot;id&quot;) id: Int)
+
+    @GET(&quot;api/favorites&quot;) suspend fun favorites(): List&lt;FavoriteEntity&gt;
+    @PUT(&quot;api/favorites/{id}&quot;) suspend fun addFavorite(@Path(&quot;id&quot;) id: Int)
+    @DELETE(&quot;api/favorites/{id}&quot;) suspend fun removeFavorite(@Path(&quot;id&quot;) id: Int)
+    @GET(&quot;api/cart&quot;) suspend fun cart(): List&lt;CartEntity&gt;
+    @PUT(&quot;api/cart/{productId}&quot;) suspend fun quantity(@Path(&quot;productId&quot;) id: Int, @Body input: QuantityDto)
+    @GET(&quot;api/requests&quot;) suspend fun requests(): List&lt;RequestEntity&gt;
+    @POST(&quot;api/requests/checkout&quot;) suspend fun checkout(@Body input: CheckoutDto): RequestEntity
+    @POST(&quot;api/requests/enrollments&quot;) suspend fun enroll(@Body input: EnrollmentDto): RequestEntity
+    @PATCH(&quot;api/requests/{id}/status&quot;) suspend fun status(@Path(&quot;id&quot;) id: Int, @Body input: StatusDto): RequestEntity
+    @GET(&quot;api/notices&quot;) suspend fun notices(): List&lt;NoticeEntity&gt;
+    @POST(&quot;api/notices&quot;) suspend fun publish(@Body input: NoticeInputDto): NoticeEntity
+}
+
+<span class="nc" id="L92">fun createMuseoApi(baseUrl: String, token: () -&gt; String? = { null }): MuseoApi {</span>
+<span class="fc" id="L93">    val authPath = baseUrl.toHttpUrl().encodedPath + &quot;api/auth/&quot;</span>
+<span class="fc" id="L94">    val client = OkHttpClient.Builder()</span>
+<span class="fc" id="L95">        .followRedirects(false)</span>
+<span class="fc" id="L96">        .followSslRedirects(false)</span>
+<span class="fc" id="L97">        .addInterceptor { chain -&gt;</span>
+<span class="fc" id="L98">            val request = chain.request()</span>
+<span class="fc" id="L99">            val credential = token()</span>
+<span class="fc" id="L100">            if (credential == null || request.url.encodedPath.startsWith(authPath)) {</span>
+<span class="fc" id="L101">                chain.proceed(request)</span>
+            } else {
+<span class="fc" id="L103">                chain.proceed(request.newBuilder().header(&quot;Authorization&quot;, &quot;Bearer $credential&quot;).build())</span>
+            }
+<span class="fc" id="L105">        }.build()</span>
+<span class="fc" id="L106">    return Retrofit.Builder().baseUrl(baseUrl).client(client)</span>
+<span class="fc" id="L107">        .addConverterFactory(GsonConverterFactory.create()).build().create(MuseoApi::class.java)</span>
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.13.202504020838</span></div></body></html>
