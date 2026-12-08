@@ -46,11 +46,12 @@ Write-Host 'Swagger/OpenAPI disponible en los tres servicios de negocio.'
 
 if ($ConSesionDemo) {
     if (-not $env:MUSEO_DEMO_PASSWORD) { throw 'Define MUSEO_DEMO_PASSWORD para verificar las tres sesiones.' }
-    foreach ($rol in @('CLIENTE', 'ADMIN', 'INVESTIGADOR')) {
+    foreach ($rol in @('CLIENTE', 'ADMIN', 'INVESTIGADOR', 'CURADOR')) {
         $email = switch ($rol) {
             'CLIENTE' { 'cliente@demo.cl' }
             'ADMIN' { 'admin@demo.cl' }
             'INVESTIGADOR' { 'investigador@demo.cl' }
+            'CURADOR' { 'curador@demo.cl' }
         }
         $body = @{ email = $email; role = $rol; password = $env:MUSEO_DEMO_PASSWORD } | ConvertTo-Json -Compress
         $sesion = Invoke-RestMethod "$base/api/auth/login" -Method Post -ContentType 'application/json' -Body $body

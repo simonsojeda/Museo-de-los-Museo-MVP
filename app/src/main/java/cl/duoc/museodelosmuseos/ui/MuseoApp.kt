@@ -160,7 +160,7 @@ fun MuseoApp(vm: MuseoViewModel, weather: WeatherViewModel, onGetLocation: () ->
                 "favorites" -> user?.let { u -> FavoritesScreen(museums.filter { m -> favorites.any { it.userId == u.id && it.museumId == m.id } }, onMuseum = goMuseum, onRemove = { vm.toggleFavorite(it) }) }
                 "cart" -> user?.let { u -> CartScreen(products, cart.filter { it.userId == u.id }, onChange = { id, req -> vm.changeQuantity(id, req) }, onCheckout = { zone, express -> vm.checkout(zone, express) }, onRequests = { navigate("requests") }) }
                 "requests" -> user?.let { u -> RequestsScreen(requests.filter { u.role == "ADMIN" || it.userId == u.id }, u.role == "ADMIN", onStatus = { id, status -> vm.setRequestStatus(id, status) }) }
-                "notifications" -> user?.let { u -> NotificationsScreen(notices.filter { it.targetUserId == 0 || it.targetUserId == u.id }, u.role == "ADMIN", onPublish = { title, text -> vm.publishNotice(title, text) }, onNotify = requestNotice, go = { navigate(it) }) }
+                "notifications" -> user?.let { u -> NotificationsScreen(notices.filter { it.targetUserId == 0 || it.targetUserId == u.id }, canPublish = u.role in listOf("ADMIN", "CURADOR"), onPublish = { title, text -> vm.publishNotice(title, text) }, onNotify = requestNotice, go = { navigate(it) }) }
                 "profile" -> user?.let { u -> ProfileScreen(u, scans.filter { it.userId == u.id },
                     state.preferences ?: PreferenceEntity(u.id),
                     onPref = { vm.updatePreferences(it) }, onRename = { vm.renameProfile(it) },
@@ -261,10 +261,16 @@ private fun titleFor(route: String) = when (route) {
         Icon(Icons.Default.AccountBalance, null, tint = Gold, modifier = Modifier.align(Alignment.CenterHorizontally).size(56.dp))
         Text("Iniciar sesión", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold, color = Navy)
         Text("Selecciona un perfil académico", color = Ink)
-        Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.fillMaxWidth()) {
-            listOf("CLIENTE", "INVESTIGADOR", "ADMIN").forEach { option ->
-                FilterChip(selected = role == option, onClick = { role = option },
-                    label = { Text(when(option){"ADMIN"->"Admin"; "INVESTIGADOR"->"Investigador";else->"Cliente"}, style = MaterialTheme.typography.labelSmall) })
+        val roleOptions = listOf("CLIENTE" to "Cliente", "INVESTIGADOR" to "Investigador",
+            "CURADOR" to "Curador", "ADMIN" to "Admin")
+        Column {
+            roleOptions.chunked(2).forEach { row ->
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    row.forEach { (code, label) ->
+                        FilterChip(selected = role == code, onClick = { role = code },
+                            label = { Text(label) })
+                    }
+                }
             }
         }
         OutlinedTextField(value = email, onValueChange = { email=it }, label = { Text("Correo electrónico") },
@@ -328,7 +334,7 @@ private fun titleFor(route: String) = when (route) {
             Surface(color=Navy,shape=RoundedCornerShape(20.dp),modifier=Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(20.dp)) {
                     Text("¡Hola, ${user.displayName.substringBefore(' ')}!", color=Color.White, style=MaterialTheme.typography.headlineSmall, fontWeight=FontWeight.Bold)
-                    Text(when(user.role) { "ADMIN"->"Gestiona el catálogo y solicitudes";"INVESTIGADOR"->"Explora y actualiza fichas museológicas";else->"Sigamos explorando el conocimiento" },color=Color.White.copy(alpha=.85f))
+                    Text(when(user.role) { "ADMIN"->"Gestiona el catálogo y solicitudes";"INVESTIGADOR"->"Explora y actualiza fichas museológicas";"CURADOR"->"Edita fichas y publica avisos";else->"Sigamos explorando el conocimiento" },color=Color.White.copy(alpha=.85f))
                     Spacer(Modifier.height(14.dp))
                     MuseumArt("museum", Modifier.fillMaxWidth().height(130.dp))
                 }
@@ -429,7 +435,7 @@ private fun titleFor(route: String) = when (route) {
                  onSave: (MuseumEntity, (Boolean) -> Unit) -> Unit, onDelete: ((Boolean) -> Unit) -> Unit,
                  weather: WeatherStatus, onWeatherRefresh: () -> Unit) {
     var edit by rememberSaveable { mutableStateOf(false) }
-    val canEdit = role in listOf("ADMIN","INVESTIGADOR")
+    val canEdit = role in listOf("ADMIN", "INVESTIGADOR", "CURADOR")
     LazyColumn(contentPadding=PaddingValues(16.dp),verticalArrangement=Arrangement.spacedBy(16.dp)) {
         item { MuseumArt("museum",Modifier.fillMaxWidth().height(245.dp)) }
         item {
@@ -861,7 +867,7 @@ private fun MuseumField(label: String, value: String, update: (String) -> Unit, 
     }
 }
 
-@Composable fun NotificationsScreen(notices:List<NoticeEntity>,isAdmin:Boolean,onPublish:(String,String)->Unit,
+@Composable fun NotificationsScreen(notices:List<NoticeEntity>,canPublish:Boolean,onPublish:(String,String)->Unit,
                                   onNotify:()->Unit,go:(String)->Unit) {
     var form by remember { mutableStateOf(false) }
     LazyColumn(contentPadding=PaddingValues(16.dp),verticalArrangement=Arrangement.spacedBy(12.dp)) {
@@ -869,7 +875,7 @@ private fun MuseumField(label: String, value: String, update: (String) -> Unit, 
         item {
             Row(horizontalArrangement=Arrangement.spacedBy(8.dp)) {
                 OutlinedButton(onClick=onNotify,modifier=Modifier.weight(1f)) { Icon(Icons.Default.NotificationsActive,null);Text("Aviso push") }
-                if(isAdmin) Button(onClick={form=true},modifier=Modifier.weight(1f)) { Icon(Icons.Default.Add,null);Text("Crear aviso") }
+                if(canPublish) Button(onClick={form=true},modifier=Modifier.weight(1f)) { Icon(Icons.Default.Add,null);Text("Crear aviso") }
             }
         }
         item { InfoBanner("Las alertas se generan localmente. No se utiliza un servicio push remoto.") }
