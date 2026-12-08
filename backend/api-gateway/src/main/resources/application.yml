@@ -1,0 +1,35 @@
+server:
+  address: ${MUSEO_BIND_ADDRESS:127.0.0.1}
+  port: 8080
+spring:
+  application:
+    name: api-gateway
+  cloud:
+    gateway:
+      server:
+        webflux:
+          httpclient:
+            connect-timeout: 3000
+            response-timeout: 8s
+          routes:
+            - id: usuarios
+              uri: lb://ms-usuarios
+              predicates:
+                - Path=/api/auth/**,/api/profile/**,/api/notices/**
+            - id: catalogo
+              uri: lb://ms-catalogo
+              predicates:
+                - Path=/api/museums/**,/api/catalog,/api/favorites/**
+            - id: productos
+              uri: lb://ms-productos
+              predicates:
+                - Path=/api/products/**,/api/cart/**,/api/requests/**
+eureka:
+  client:
+    service-url:
+      defaultZone: ${EUREKA_URL:http://localhost:8761/eureka/}
+    registry-fetch-interval-seconds: 5
+  instance:
+    prefer-ip-address: true
+    ip-address: ${MUSEO_INSTANCE_IP:127.0.0.1}
+    lease-renewal-interval-in-seconds: 10

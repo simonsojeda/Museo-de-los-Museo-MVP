@@ -1,5 +1,6 @@
 # Matriz de trazabilidad · Caso / rúbrica / evidencias
 
+> Referencia histórica de la Parcial 2. La implementación y ejecución de la Parcial 4 están en el [README principal](../README.md).
 | Documento original | Requisito | Dónde se evidencia | Prueba pendiente |
 |---|---|---|---|
 | Caso, pág. 2 | Catálogos unificados y solicitudes | Catálogo, detalle, carrito, Room | Instalar en emulador |

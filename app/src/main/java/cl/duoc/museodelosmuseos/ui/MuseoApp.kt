@@ -50,31 +50,41 @@ private val tabIcons = listOf(Icons.Default.Home, Icons.Default.Place, Icons.Def
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun MuseoApp(vm: MuseoViewModel, onGetLocation: () -> String, onNotify: () -> String) {
-    val current by vm.person.collectAsStateWithLifecycle()
-    val museums by vm.museums.collectAsStateWithLifecycle()
-    val products by vm.products.collectAsStateWithLifecycle()
-    val favorites by vm.favorites.collectAsStateWithLifecycle()
-    val cart by vm.cart.collectAsStateWithLifecycle()
-    val requests by vm.requests.collectAsStateWithLifecycle()
-    val notices by vm.notices.collectAsStateWithLifecycle()
-    val prefs by vm.preferencesList.collectAsStateWithLifecycle()
-    val scans by vm.scans.collectAsStateWithLifecycle()
+fun MuseoApp(vm: MuseoViewModel, weather: WeatherViewModel, onGetLocation: () -> String, onNotify: () -> String) {
+    val state by vm.state.collectAsStateWithLifecycle()
+    val museums = state.museums
+    val products = state.products
+    val favorites = state.favorites
+    val cart = state.cart
+    val requests = state.requests
+    val notices = state.visibleNotices()
+    val scans = state.scans
     var route by rememberSaveable { mutableStateOf("welcome") }
     var museumId by rememberSaveable { mutableIntStateOf(1) }
     var productId by rememberSaveable { mutableIntStateOf(1) }
     var resultCode by rememberSaveable { mutableStateOf("") }
     val scope = rememberCoroutineScope()
     val snackbar = remember { SnackbarHostState() }
-    val user = current
+    val user = state.person
     val signedIn = user != null
     LaunchedEffect(user?.id) { if (user != null && route in setOf("welcome", "login", "register")) route = "dashboard" }
-    LaunchedEffect(vm) { vm.message.collect { snackbar.showSnackbar(it) } }
+    LaunchedEffect(user?.id, state.loading) {
+        if (user == null && !state.loading && route !in setOf("welcome", "login", "register")) route = "welcome"
+    }
+    LaunchedEffect(route, user?.id) {
+        if (route in setOf("requests", "notifications") && user != null) vm.refreshActivity()
+    }
+    LaunchedEffect(state.message) {
+        state.message?.let {
+            snackbar.showSnackbar(it)
+            vm.consumeMessage()
+        }
+    }
     fun navigate(next: String) { route = next }
     BackHandler(enabled = route !in setOf("welcome", "dashboard", "login")) { route = if (signedIn) "dashboard" else "welcome" }
 
     val scanLauncher = rememberLauncherForActivityResult(ScanContract()) { result ->
-        result.contents?.let { code -> resultCode = code; vm.registerScan(code); route = "qrResult" }
+        result.contents?.let { code -> resultCode = code.trim().uppercase(java.util.Locale.ROOT); vm.registerScan(resultCode); route = "qrResult" }
     }
     val locationPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { allowed ->
         scope.launch { snackbar.showSnackbar(if (allowed) onGetLocation() else "Permiso de ubicación denegado") }
@@ -123,30 +133,40 @@ fun MuseoApp(vm: MuseoViewModel, onGetLocation: () -> String, onNotify: () -> St
                 "login" -> LoginScreen(onLogin = { email,password,role -> vm.login(email,password,role) { if(it) navigate("dashboard") } }, onRegister = { navigate("register") })
                 "register" -> RegisterScreen(onRegister = { n,e,p,a -> vm.register(n,e,p,a) { if(it) navigate("dashboard") } }, onLogin = { navigate("login") })
                 "dashboard" -> user?.let { u -> Dashboard(u, museums, products, requests, go = { navigate(it) }, goMuseum = goMuseum, goProduct = goProduct) }
-                "map" -> MuseumMap(museums, user?.role == "ADMIN" || user?.role == "INVESTIGADOR", onSelect = goMuseum, onLocation = requestLocation, onSave = { vm.saveMuseum(it) })
+                "map" -> MuseumMap(museums, user?.role == "ADMIN" || user?.role == "INVESTIGADOR", onSelect = goMuseum, onLocation = requestLocation, onSave = vm::saveMuseum)
                 "museumDetail" -> museums.firstOrNull { it.id == museumId }?.let { m ->
+                    val coordinates = Coordinates(m.lat, m.lon)
+                    val forecast by weather.state.collectAsStateWithLifecycle()
+                    LaunchedEffect(coordinates) { weather.load(coordinates) }
                     MuseumDetail(m, user?.role ?: "CLIENTE", isFavorite = favorites.any { it.userId == user?.id && it.museumId == m.id },
-                        onFavorite = { vm.toggleFavorite(m.id) }, onSave = { vm.saveMuseum(it) })
+                        onFavorite = { vm.toggleFavorite(m.id) }, onSave = vm::saveMuseum,
+                        onDelete = { result -> vm.deleteMuseum(m.id) { deleted ->
+                            if (deleted) navigate("map")
+                            result(deleted)
+                        } },
+                        weather = forecast.status.takeIf { forecast.coordinates == coordinates } ?: WeatherStatus.Idle,
+                        onWeatherRefresh = { weather.load(coordinates, refresh = true) })
                 } ?: EmptyState("Museo no encontrado")
                 "scanner" -> ScannerScreen(onScan = {
                     val opts = ScanOptions().setDesiredBarcodeFormats(ScanOptions.QR_CODE).setPrompt("Enfoca un QR del museo")
                         .setBeepEnabled(false).setOrientationLocked(false)
                     scanLauncher.launch(opts)
-                }, onManual = { text -> resultCode = text.trim().uppercase(); vm.registerScan(resultCode); navigate("qrResult") })
+                }, onManual = { text -> resultCode = text.trim().uppercase(java.util.Locale.ROOT); vm.registerScan(resultCode); navigate("qrResult") })
                 "qrResult" -> QRResultScreen(resultCode, museums, products, onMuseum = goMuseum, onProduct = goProduct, onAgain = { navigate("scanner") })
                 "catalog" -> CatalogScreen(products, isAdmin = user?.role == "ADMIN", onSelect = goProduct, onSave = { vm.saveProduct(it) }, onSync = { vm.syncWithApi() })
                 "productDetail" -> products.firstOrNull { it.id == productId }?.let { p ->
-                    ProductDetail(p, user?.role ?: "CLIENTE", onAdd = { count -> vm.addCart(p,count) }, onSave = { vm.saveProduct(it) })
+                    ProductDetail(p, user?.role ?: "CLIENTE", onAdd = { count -> vm.addCart(p,count) }, onSave = { vm.saveProduct(it) }, onDelete = { vm.deleteProduct(p.id) })
                 } ?: EmptyState("Producto no encontrado")
                 "favorites" -> user?.let { u -> FavoritesScreen(museums.filter { m -> favorites.any { it.userId == u.id && it.museumId == m.id } }, onMuseum = goMuseum, onRemove = { vm.toggleFavorite(it) }) }
-                "cart" -> user?.let { u -> CartScreen(u, products, cart.filter { it.userId == u.id }, onChange = { id, req, avail -> vm.changeQuantity(id, req, avail) }, onCheckout = { amount, title -> vm.checkout(amount, title) }, onRequests = { navigate("requests") }) }
+                "cart" -> user?.let { u -> CartScreen(products, cart.filter { it.userId == u.id }, onChange = { id, req -> vm.changeQuantity(id, req) }, onCheckout = { zone, express -> vm.checkout(zone, express) }, onRequests = { navigate("requests") }) }
                 "requests" -> user?.let { u -> RequestsScreen(requests.filter { u.role == "ADMIN" || it.userId == u.id }, u.role == "ADMIN", onStatus = { id, status -> vm.setRequestStatus(id, status) }) }
                 "notifications" -> user?.let { u -> NotificationsScreen(notices.filter { it.targetUserId == 0 || it.targetUserId == u.id }, u.role == "ADMIN", onPublish = { title, text -> vm.publishNotice(title, text) }, onNotify = requestNotice, go = { navigate(it) }) }
                 "profile" -> user?.let { u -> ProfileScreen(u, scans.filter { it.userId == u.id },
-                    prefs.firstOrNull { it.userId == u.id } ?: PreferenceEntity(u.id),
+                    state.preferences ?: PreferenceEntity(u.id),
                     onPref = { vm.updatePreferences(it) }, onRename = { vm.renameProfile(it) },
                     onLogout = { vm.signOut(); navigate("welcome") }, go = { navigate(it) }) }
             }
+            if (state.loading) LinearProgressIndicator(Modifier.fillMaxWidth().align(Alignment.TopCenter))
         }
     }
 }
@@ -234,7 +254,7 @@ private fun titleFor(route: String) = when (route) {
 @Composable fun LoginScreen(onLogin: (String,String,String) -> Unit, onRegister: () -> Unit) {
     var role by rememberSaveable { mutableStateOf("CLIENTE") }
     var email by rememberSaveable { mutableStateOf("") }
-    var password by rememberSaveable { mutableStateOf("") }
+    var password by remember { mutableStateOf("") }
     var submitted by remember { mutableStateOf(false) }
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(24.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
         Spacer(Modifier.height(16.dp))
@@ -261,14 +281,14 @@ private fun titleFor(route: String) = when (route) {
             if (Validators.email(email)==null && Validators.password(password)==null) onLogin(email,password,role)
         }
         TextButton(onClick = onRegister, modifier=Modifier.align(Alignment.CenterHorizontally)) { Text("¿No tienes cuenta? Regístrate") }
-        InfoBanner("Cuentas ficticias: cliente@demo.cl, investigador@demo.cl y admin@demo.cl. Contraseña para las tres: museo123")
+        InfoBanner("Cuentas ficticias: cliente@demo.cl, investigador@demo.cl y admin@demo.cl. Usa la contraseña de demostración configurada en el servidor.")
     }
 }
 
 @Composable fun RegisterScreen(onRegister: (String,String,String,Int)->Unit, onLogin:()->Unit) {
     var name by rememberSaveable { mutableStateOf("") }
     var email by rememberSaveable { mutableStateOf("") }
-    var password by rememberSaveable { mutableStateOf("") }
+    var password by remember { mutableStateOf("") }
     var avatar by rememberSaveable { mutableIntStateOf(0) }
     var submitted by rememberSaveable { mutableStateOf(false) }
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(24.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -301,7 +321,7 @@ private fun titleFor(route: String) = when (route) {
     }
 }
 
-@Composable fun Dashboard(user: UserEntity, museums: List<MuseumEntity>, products: List<ProductEntity>,
+@Composable fun Dashboard(user: UserProfile, museums: List<MuseumEntity>, products: List<ProductEntity>,
                          requests: List<RequestEntity>, go: (String)->Unit, goMuseum:(Int)->Unit, goProduct:(Int)->Unit) {
     LazyColumn(contentPadding=PaddingValues(16.dp), verticalArrangement=Arrangement.spacedBy(14.dp)) {
         item {
@@ -366,9 +386,9 @@ private fun titleFor(route: String) = when (route) {
 }
 
 @Composable fun MuseumMap(museums: List<MuseumEntity>, canEdit: Boolean, onSelect:(Int)->Unit, onLocation:()->Unit,
-                         onSave:(MuseumEntity)->Unit) {
+                         onSave:(MuseumEntity, (Boolean) -> Unit)->Unit) {
     var filter by rememberSaveable { mutableStateOf("Todos") }
-    var showForm by remember { mutableStateOf(false) }
+    var showForm by rememberSaveable { mutableStateOf(false) }
     val countries = listOf("Todos") + museums.map { it.country }.distinct().sorted()
     val filtered = museums.filter { filter=="Todos" || filter==it.country || filter==it.project }
     Column(Modifier.fillMaxSize().padding(horizontal=12.dp,vertical=10.dp),verticalArrangement=Arrangement.spacedBy(10.dp)) {
@@ -401,12 +421,14 @@ private fun titleFor(route: String) = when (route) {
             if(canEdit) Button(onClick={showForm=true},modifier=Modifier.weight(1f)) { Icon(Icons.Default.Add,null);Text("Agregar ficha") }
         }
     }
-    if(showForm) MuseumEditDialog(existing=null, nextId=(museums.maxOfOrNull{it.id}?:0)+1,
-        onDismiss={showForm=false},onSave={onSave(it);showForm=false})
+    if(showForm) MuseumEditDialog(existing=null,
+        onDismiss={showForm=false},onSave=onSave)
 }
 
-@Composable fun MuseumDetail(m: MuseumEntity, role:String, isFavorite:Boolean,onFavorite:()->Unit, onSave:(MuseumEntity)->Unit) {
-    var edit by remember { mutableStateOf(false) }
+@Composable fun MuseumDetail(m: MuseumEntity, role: String, isFavorite: Boolean, onFavorite: () -> Unit,
+                 onSave: (MuseumEntity, (Boolean) -> Unit) -> Unit, onDelete: ((Boolean) -> Unit) -> Unit,
+                 weather: WeatherStatus, onWeatherRefresh: () -> Unit) {
+    var edit by rememberSaveable { mutableStateOf(false) }
     val canEdit = role in listOf("ADMIN","INVESTIGADOR")
     LazyColumn(contentPadding=PaddingValues(16.dp),verticalArrangement=Arrangement.spacedBy(16.dp)) {
         item { MuseumArt("museum",Modifier.fillMaxWidth().height(245.dp)) }
@@ -422,39 +444,138 @@ private fun titleFor(route: String) = when (route) {
                 Icon(Icons.Default.OpenInNew,null); Spacer(Modifier.width(5.dp));Text("Visita virtual (enlace de prueba)")
             }
         }
+        item { MuseumWeather(status = weather, onRefresh = onWeatherRefresh) }
         if(role=="CLIENTE") item {
             PrimaryButton(if(isFavorite) "Quitar de favoritos" else "Guardar en favoritos", onFavorite)
         }
         if(canEdit) item { PrimaryButton("Editar ficha de investigación") { edit=true } }
         item { Text("Código QR de prueba: MUSEO:${m.id}",style=MaterialTheme.typography.bodySmall) }
     }
-    if(edit) MuseumEditDialog(existing=m,nextId=m.id,onDismiss={edit=false},onSave={onSave(it);edit=false})
+    if(edit) MuseumEditDialog(existing=m, onDismiss={edit=false}, onSave=onSave, onRemove=onDelete)
 }
 
-@Composable fun MuseumEditDialog(existing:MuseumEntity?,nextId:Int,onDismiss:()->Unit,onSave:(MuseumEntity)->Unit) {
-    var name by remember(existing) { mutableStateOf(existing?.name ?: "") }
-    var country by remember(existing) { mutableStateOf(existing?.country ?: "Chile") }
-    var city by remember(existing) { mutableStateOf(existing?.city ?: "Santiago") }
-    var description by remember(existing) { mutableStateOf(existing?.description ?: "") }
-    var lat by remember(existing) { mutableStateOf((existing?.lat ?: -33.4489).toString()) }
-    var lon by remember(existing) { mutableStateOf((existing?.lon ?: -70.6693).toString()) }
-    var tried by remember { mutableStateOf(false) }
-    AlertDialog(onDismissRequest=onDismiss,title={Text("Ficha museológica · DEMO")},
-        text={Column(Modifier.verticalScroll(rememberScrollState()),verticalArrangement=Arrangement.spacedBy(6.dp)) {
-            OutlinedTextField(name,{name=it},label={Text("Nombre")},isError=tried&&name.trim().length<3)
-            OutlinedTextField(country,{country=it},label={Text("País")})
-            OutlinedTextField(city,{city=it},label={Text("Ciudad")})
-            OutlinedTextField(description,{description=it},label={Text("Descripción")},minLines=2)
-            OutlinedTextField(lat,{lat=it},label={Text("Latitud sintética")},keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.Decimal))
-            OutlinedTextField(lon,{lon=it},label={Text("Longitud sintética")},keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.Decimal))
-            Text("No utilices datos personales ni institucionales reales.",style=MaterialTheme.typography.labelSmall)
-        }},confirmButton={TextButton(onClick={
-            tried=true
-            val a=lat.toDoubleOrNull(); val b=lon.toDoubleOrNull()
-            if(name.trim().length>=3 && country.isNotBlank() && city.isNotBlank() && description.isNotBlank() && a!=null && b!=null && a in -90.0..90.0 && b in -180.0..180.0) {
-                onSave(MuseumEntity(nextId,name.trim(),country.trim(),city.trim(),description.trim(),existing?.project?:"Investigación demo",a,b,existing?.virtualUrl?:"https://example.org/demo"))
+@Composable
+internal fun MuseumWeather(status: WeatherStatus, onRefresh: () -> Unit) {
+    Surface(shape = RoundedCornerShape(14.dp), color = Color.White, modifier = Modifier.fillMaxWidth()) {
+        Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+            Text("Clima actual · Open-Meteo", style = MaterialTheme.typography.titleMedium)
+            when (status) {
+                WeatherStatus.Idle, WeatherStatus.Loading -> Text("Consultando clima…")
+                is WeatherStatus.Ready -> {
+                    val reading = status.reading
+                    Text("Temperatura: ${reading.temperature} ${reading.temperatureUnit}")
+                    Text("Humedad: ${reading.humidity}${reading.humidityUnit}")
+                    Text("${reading.time.replace('T', ' ')} · ${reading.timezone}",
+                        style = MaterialTheme.typography.bodySmall)
+                }
+                is WeatherStatus.Error -> Text(status.message, color = MaterialTheme.colorScheme.error)
             }
-        }){Text("Guardar")}},dismissButton={TextButton(onClick=onDismiss){Text("Cancelar")}})
+            OutlinedButton(onClick = onRefresh, enabled = status != WeatherStatus.Loading) {
+                Text("Actualizar clima")
+            }
+        }
+    }
+}
+
+@Composable
+fun MuseumEditDialog(
+    existing: MuseumEntity?,
+    onDismiss: () -> Unit,
+    onSave: (MuseumEntity, (Boolean) -> Unit) -> Unit,
+    onRemove: (((Boolean) -> Unit) -> Unit)? = null
+) {
+    var confirmDelete by rememberSaveable { mutableStateOf(false) }
+    var busy by remember { mutableStateOf(false) }
+    var submissionError by rememberSaveable { mutableStateOf<String?>(null) }
+    var name by rememberSaveable(existing?.id) { mutableStateOf(existing?.name ?: "") }
+    var country by rememberSaveable(existing?.id) { mutableStateOf(existing?.country ?: "Chile") }
+    var city by rememberSaveable(existing?.id) { mutableStateOf(existing?.city ?: "Santiago") }
+    var description by rememberSaveable(existing?.id) { mutableStateOf(existing?.description ?: "") }
+    var lat by rememberSaveable(existing?.id) { mutableStateOf((existing?.lat ?: -33.4489).toString()) }
+    var lon by rememberSaveable(existing?.id) { mutableStateOf((existing?.lon ?: -70.6693).toString()) }
+    var tried by rememberSaveable { mutableStateOf(false) }
+
+    if (confirmDelete && onRemove != null) {
+        AlertDialog(
+            onDismissRequest = { if (!busy) confirmDelete = false },
+            title = { Text("Eliminar ficha") },
+            text = { Text(submissionError ?: "Esta acción elimina la ficha y sus favoritos asociados.") },
+            confirmButton = {
+                TextButton(enabled = !busy, onClick = {
+                    busy = true
+                    onRemove { success ->
+                        busy = false
+                        if (success) onDismiss() else submissionError = "El Gateway no confirmó la eliminación."
+                    }
+                }) { Text(if (busy) "Eliminando…" else "Eliminar") }
+            },
+            dismissButton = {
+                TextButton(enabled = !busy, onClick = { confirmDelete = false; submissionError = null }) { Text("Cancelar") }
+            }
+        )
+        return
+    }
+
+    val nameError = Validators.museumText(name, 120, 3)
+    val countryError = Validators.museumText(country, 80)
+    val cityError = Validators.museumText(city, 80)
+    val descriptionError = Validators.museumText(description, 1500)
+    val latitudeError = Validators.coordinate(lat, 90.0)
+    val longitudeError = Validators.coordinate(lon, 180.0)
+    val errors = listOf(nameError, countryError, cityError, descriptionError, latitudeError, longitudeError)
+    AlertDialog(
+        onDismissRequest = { if (!busy) onDismiss() },
+        title = { Text("Ficha museológica · DEMO") },
+        text = {
+            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                MuseumField("Nombre", name, { name = it }, nameError.takeIf { tried }, busy)
+                MuseumField("País", country, { country = it }, countryError.takeIf { tried }, busy)
+                MuseumField("Ciudad", city, { city = it }, cityError.takeIf { tried }, busy)
+                MuseumField("Descripción", description, { description = it }, descriptionError.takeIf { tried }, busy)
+                MuseumField("Latitud sintética", lat, { lat = it }, latitudeError.takeIf { tried }, busy, true)
+                MuseumField("Longitud sintética", lon, { lon = it }, longitudeError.takeIf { tried }, busy, true)
+                submissionError?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+                Text("No utilices datos personales ni institucionales reales.", style = MaterialTheme.typography.labelSmall)
+            }
+        },
+        confirmButton = {
+            TextButton(enabled = !busy, onClick = {
+                tried = true
+                if (errors.all { it == null }) {
+                    busy = true
+                    submissionError = null
+                    val museum = MuseumEntity(
+                        existing?.id ?: 0, name.trim(), country.trim(), city.trim(), description.trim(),
+                        existing?.project ?: "Investigación demo", lat.trim().toDouble(), lon.trim().toDouble(),
+                        existing?.virtualUrl ?: "https://example.org/demo", existing?.featured ?: false
+                    )
+                    onSave(museum) { success ->
+                        busy = false
+                        if (success) onDismiss() else submissionError = "El Gateway no confirmó el guardado."
+                    }
+                }
+            }) { Text(if (busy) "Guardando…" else "Guardar") }
+        },
+        dismissButton = {
+            Row {
+                if (onRemove != null) TextButton(enabled = !busy, onClick = {
+                    submissionError = null
+                    confirmDelete = true
+                }) { Text("Eliminar") }
+                TextButton(enabled = !busy, onClick = onDismiss) { Text("Cancelar") }
+            }
+        }
+    )
+}
+
+@Composable
+private fun MuseumField(label: String, value: String, update: (String) -> Unit, error: String?,
+                        busy: Boolean, decimal: Boolean = false) {
+    OutlinedTextField(
+        value, update, enabled = !busy, label = { Text(label) }, isError = error != null,
+        supportingText = error?.let { { Text(it) } },
+        keyboardOptions = KeyboardOptions(keyboardType = if (decimal) KeyboardType.Decimal else KeyboardType.Text)
+    )
 }
 
 @Composable fun ScannerScreen(onScan:()->Unit,onManual:(String)->Unit) {
@@ -476,9 +597,10 @@ private fun titleFor(route: String) = when (route) {
 
 @Composable fun QRResultScreen(code:String,museums:List<MuseumEntity>,products:List<ProductEntity>,
                               onMuseum:(Int)->Unit,onProduct:(Int)->Unit,onAgain:()->Unit) {
-    val museum=if(code.startsWith("MUSEO:")) museums.firstOrNull{it.id.toString()==code.substringAfter(':')} else null
+    val id = code.substringAfter(':', "").toIntOrNull()
+    val museum=if(code.startsWith("MUSEO:")) museums.firstOrNull{it.id==id} else null
     val product=if(code.startsWith("PRODUCTO:")||code.startsWith("CURSO:")) products.firstOrNull{
-        it.id.toString()==code.substringAfter(':') && (code.startsWith("PRODUCTO:") || it.category=="Cursos")
+        it.id==id && (code.startsWith("PRODUCTO:") || it.category=="Cursos")
     } else null
     val found=museum!=null||product!=null
     var shown by remember(code) { mutableStateOf(false) }
@@ -542,10 +664,10 @@ private fun titleFor(route: String) = when (route) {
             if(visible.isEmpty()) item { Text("No hay resultados para este filtro") }
         }
     }
-    if(create) ProductEditDialog(null, (products.maxOfOrNull{it.id}?:0)+1, onDismiss={create=false},onSave={onSave(it);create=false})
+    if(create) ProductEditDialog(null, onDismiss={create=false},onSave={onSave(it);create=false})
 }
 
-@Composable fun ProductDetail(p:ProductEntity,role:String,onAdd:(Int)->Unit,onSave:(ProductEntity)->Unit) {
+@Composable fun ProductDetail(p:ProductEntity,role:String,onAdd:(Int)->Unit,onSave:(ProductEntity)->Unit,onDelete:()->Unit) {
     var amount by rememberSaveable(p.id) { mutableIntStateOf(1) }
     var edit by remember { mutableStateOf(false) }
     LazyColumn(contentPadding=PaddingValues(16.dp),verticalArrangement=Arrangement.spacedBy(16.dp)) {
@@ -561,7 +683,7 @@ private fun titleFor(route: String) = when (route) {
             if(p.category!="Cursos") item {
                 Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(18.dp)) {
                     Text("Cantidad:"); IconButton(onClick={if(amount>1) amount--}){Icon(Icons.Default.Remove,null)}
-                    Text(amount.toString()); IconButton(onClick={if(amount<p.stock) amount++}){Icon(Icons.Default.Add,null)}
+                    Text(amount.toString()); IconButton(onClick={if(amount<minOf(p.stock, 50)) amount++}){Icon(Icons.Default.Add,null)}
                 }
             }
             item { PrimaryButton(if(p.category=="Cursos") "Solicitar inscripción" else "Agregar al carrito",onClick={onAdd(amount)},enabled=p.stock>0) }
@@ -569,10 +691,16 @@ private fun titleFor(route: String) = when (route) {
         if(role=="ADMIN") item { PrimaryButton("Editar / desactivar artículo") {edit=true} }
         item { InfoBanner("Datos académicos. No se realizan transacciones reales ni se envían datos a couriers.") }
     }
-    if(edit) ProductEditDialog(p,p.id,onDismiss={edit=false},onSave={onSave(it);edit=false})
+    if(edit) ProductEditDialog(p,onDismiss={edit=false},onSave={onSave(it);edit=false},
+        onRemove={onDelete();edit=false})
 }
 
-@Composable fun ProductEditDialog(existing:ProductEntity?,id:Int,onDismiss:()->Unit,onSave:(ProductEntity)->Unit) {
+@Composable fun ProductEditDialog(existing:ProductEntity?, onDismiss:()->Unit, onSave:(ProductEntity)->Unit, onRemove:(()->Unit)? = null) {
+    var confirmDelete by remember { mutableStateOf(false) }
+    if (confirmDelete && onRemove != null) {
+        ConfirmDeletion("Eliminar artículo", { confirmDelete = false }, onRemove)
+        return
+    }
     var name by remember(existing) { mutableStateOf(existing?.title?:"") }
     var category by remember(existing) { mutableStateOf(existing?.category?:"Libros") }
     var description by remember(existing) { mutableStateOf(existing?.description?:"") }
@@ -598,10 +726,22 @@ private fun titleFor(route: String) = when (route) {
             val p=price.toIntOrNull();val s=stock.toIntOrNull()
             if(name.trim().length>=3&&description.isNotBlank()&&p!=null&&p>=0&&s!=null&&s>=0) {
                 val weight=if(category=="Cursos") 0.0 else existing?.weightKg?:0.5
-                onSave(ProductEntity(id,name.trim(),category,description.trim(),p,s,weight,
+                onSave(ProductEntity(existing?.id ?: 0,name.trim(),category,description.trim(),p,s,weight,
                     existing?.imageKind?:if(category=="Cursos") "course" else "book",active))
             }
-        }){Text("Guardar")}},dismissButton={TextButton(onClick=onDismiss){Text("Cancelar")}})
+        }){Text("Guardar")}},dismissButton={
+        Row {
+            if (onRemove != null) TextButton(onClick={confirmDelete=true}) { Text("Eliminar") }
+            TextButton(onClick=onDismiss){Text("Cancelar")}
+        }
+    })
+}
+
+@Composable private fun ConfirmDeletion(title: String, cancel: () -> Unit, confirm: () -> Unit) {
+    AlertDialog(onDismissRequest = cancel, title = { Text(title) },
+        text = { Text("Confirma que quieres quitar este registro del catálogo.") },
+        confirmButton = { TextButton(onClick = confirm) { Text("Eliminar") } },
+        dismissButton = { TextButton(onClick = cancel) { Text("Cancelar") } })
 }
 
 @Composable fun FavoritesScreen(museums:List<MuseumEntity>,onMuseum:(Int)->Unit,onRemove:(Int)->Unit) {
@@ -623,18 +763,21 @@ private fun titleFor(route: String) = when (route) {
     }
 }
 
-@Composable fun CartScreen(user:UserEntity,products:List<ProductEntity>,lines:List<CartEntity>,
-                          onChange:(Int,Int,Int)->Unit,onCheckout:(Int,String)->Unit,onRequests:()->Unit) {
-    var destination by rememberSaveable { mutableStateOf("Chile - Metropolitana") }
+@Composable fun CartScreen(products:List<ProductEntity>,lines:List<CartEntity>,
+                          onChange:(Int,Int)->Unit,onCheckout:(String,Boolean)->Unit,onRequests:()->Unit) {
+    var destination by rememberSaveable { mutableStateOf(ShippingZone.METROPOLITANA) }
     var express by rememberSaveable { mutableStateOf(false) }
     var confirm by remember { mutableStateOf(false) }
-    val entries=lines.mapNotNull { line -> products.firstOrNull{it.id==line.productId}?.let{it to line.quantity} }
-    val subtotal=entries.sumOf { (p,q)->p.price*q }
-    val weight=entries.sumOf { (p,q)->p.weightKg*q }
-    val quote=ShippingCalculator.calculate(subtotal,weight,destination,express)
+    val (entries, missing, subtotal, weight, quote) = cartTotals(products, lines, destination, express)
     LazyColumn(contentPadding=PaddingValues(16.dp),verticalArrangement=Arrangement.spacedBy(12.dp)) {
         item { SectionHeading("Mi carrito") }
-        if(entries.isEmpty()) item { InfoBanner("Tu carrito está vacío. Puedes consultar el catálogo desde la barra inferior.") }
+        if(lines.isEmpty()) item { InfoBanner("Tu carrito está vacío. Puedes consultar el catálogo desde la barra inferior.") }
+        items(missing) { line ->
+            Row(Modifier.fillMaxWidth(), horizontalArrangement=Arrangement.SpaceBetween, verticalAlignment=Alignment.CenterVertically) {
+                Text("Artículo #${line.productId} no disponible")
+                TextButton(onClick={ onChange(line.productId, 0) }) { Text("Quitar") }
+            }
+        }
         items(entries) { (p,q) ->
             Surface(color=Color.White,shape=RoundedCornerShape(14.dp)) {
                 Row(Modifier.padding(8.dp),verticalAlignment=Alignment.CenterVertically) {
@@ -642,8 +785,8 @@ private fun titleFor(route: String) = when (route) {
                     Column(Modifier.weight(1f).padding(start=12.dp)) {
                         Text(p.title,fontWeight=FontWeight.Bold);Text(money(p.price*q),color=Teal)
                     }
-                    IconButton(onClick={onChange(p.id,q-1,p.stock)}){Icon(Icons.Default.Remove,null)}
-                    Text(q.toString()); IconButton(onClick={onChange(p.id,q+1,p.stock)}){Icon(Icons.Default.Add,null)}
+                    IconButton(onClick={onChange(p.id,q-1)}){Icon(Icons.Default.Remove,null)}
+                    Text(q.toString()); IconButton(onClick={onChange(p.id,q+1)}){Icon(Icons.Default.Add,null)}
                 }
             }
         }
@@ -652,9 +795,9 @@ private fun titleFor(route: String) = when (route) {
             item { Text("País o zona de destino (tarifas académicas)") }
             item {
                 Column(verticalArrangement=Arrangement.spacedBy(5.dp)) {
-                    listOf("Chile - Metropolitana","Chile - Regiones","Internacional - América","Internacional - Europa").forEach { zone ->
+                    ShippingZone.entries.forEach { zone ->
                         Row(verticalAlignment=Alignment.CenterVertically,modifier=Modifier.fillMaxWidth().clickable{destination=zone}) {
-                            RadioButton(selected=zone==destination,onClick={destination=zone});Text(zone)
+                            RadioButton(selected=zone==destination,onClick={destination=zone});Text(zone.label)
                         }
                     }
                 }
@@ -670,13 +813,13 @@ private fun titleFor(route: String) = when (route) {
                     Text(quote.description,style=MaterialTheme.typography.labelSmall)
                 }
             } }
-            item { PrimaryButton("Registrar solicitud (sin pago)") {confirm=true} }
+            item { PrimaryButton("Registrar solicitud (sin pago)", enabled = missing.isEmpty()) { confirm=true } }
         }
         item { OutlinedButton(onClick=onRequests,modifier=Modifier.fillMaxWidth()){Text("Consultar historial de solicitudes")} }
     }
     if(confirm) AlertDialog(onDismissRequest={confirm=false},title={Text("Confirmar solicitud ficticia")},
         text={Text("Total estimado: ${money(quote.total)}. No se cobrará ni enviará ningún producto.")},
-        confirmButton={TextButton(onClick={onCheckout(quote.total,"Pedido de ${entries.size} artículo(s) · $destination");confirm=false}){Text("Registrar")}},
+        confirmButton={TextButton(onClick={onCheckout(destination.name, express);confirm=false}){Text("Registrar")}},
         dismissButton={TextButton(onClick={confirm=false}){Text("Volver")}})
 }
 @Composable fun PriceRow(label:String, amount:Int,bold:Boolean=false) = Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween) {
@@ -754,7 +897,7 @@ private fun titleFor(route: String) = when (route) {
     }
 }
 
-@Composable fun ProfileScreen(user:UserEntity,scans:List<ScanEntity>,prefs:PreferenceEntity,
+@Composable fun ProfileScreen(user:UserProfile,scans:List<ScanEntity>,prefs:PreferenceEntity,
                               onPref:(PreferenceEntity)->Unit,onRename:(String)->Unit,
                               onLogout:()->Unit,go:(String)->Unit) {
     var nameEdit by remember { mutableStateOf(false) }
@@ -797,7 +940,7 @@ private fun titleFor(route: String) = when (route) {
         }
         item { SectionHeading("Historial QR (${scans.size})") }
         items(scans.take(4)) { scan -> Text("${scan.code} · ${scan.result}",style=MaterialTheme.typography.bodySmall) }
-        item { InfoBanner("Las preferencias se guardan por usuario en Room; la adaptación completa de idioma, accesibilidad y envío push remoto queda para la EFT.") }
+        item { InfoBanner("Las preferencias se guardan en tu cuenta. El historial QR se conserva en este dispositivo.") }
         item { OutlinedButton(onClick=onLogout,modifier=Modifier.fillMaxWidth()) { Icon(Icons.Default.Logout,null);Text("Cerrar sesión") } }
     }
     if(nameEdit) {

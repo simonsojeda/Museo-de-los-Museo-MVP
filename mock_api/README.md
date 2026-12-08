@@ -1,5 +1,6 @@
 # REST demo (opcional)
 
+> Referencia histórica de la Parcial 2. La implementación y ejecución de la Parcial 4 están en el [README principal](../README.md).
 Arranca desde la raíz del proyecto:
 
 ```bash

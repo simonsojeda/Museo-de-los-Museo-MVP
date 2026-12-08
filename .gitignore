@@ -7,3 +7,18 @@ local.properties
 captures/
 .externalNativeBuild/
 *.apk
+
+# Configuración y artefactos locales
+*.jks
+*.keystore
+*.p12
+*.key
+*.pem
+*.pfx
+*.aab
+.env
+.env.*
+keystore.properties
+application-local.yml
+**/target/
+.backend-run/

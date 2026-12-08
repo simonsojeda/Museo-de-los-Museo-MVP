@@ -1,0 +1,14 @@
+server:
+  address: ${MUSEO_BIND_ADDRESS:127.0.0.1}
+  port: 8761
+spring:
+  application:
+    name: eureka-server
+eureka:
+  instance:
+    hostname: localhost
+  client:
+    register-with-eureka: false
+    fetch-registry: false
+    service-url:
+      defaultZone: ${EUREKA_URL:http://localhost:8761/eureka/}
