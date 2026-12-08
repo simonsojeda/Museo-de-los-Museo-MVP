@@ -14,13 +14,35 @@ import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import android.app.NotificationChannel
 import android.app.NotificationManager
+import androidx.lifecycle.viewmodel.initializer
+import androidx.lifecycle.viewmodel.viewModelFactory
+import cl.duoc.museodelosmuseos.data.GatewayMuseoRepository
+import cl.duoc.museodelosmuseos.data.MuseoDatabase
 import cl.duoc.museodelosmuseos.data.MuseoViewModel
+import cl.duoc.museodelosmuseos.data.SessionStore
+import cl.duoc.museodelosmuseos.data.RoomCatalogStore
+import cl.duoc.museodelosmuseos.data.WeatherViewModel
+import cl.duoc.museodelosmuseos.data.RetrofitWeatherRepository
+import cl.duoc.museodelosmuseos.data.createOpenMeteoApi
+import cl.duoc.museodelosmuseos.data.createMuseoApi
 import cl.duoc.museodelosmuseos.ui.MuseoApp
 import cl.duoc.museodelosmuseos.ui.MuseoTheme
 import org.osmdroid.config.Configuration
 
 class MainActivity : ComponentActivity() {
-    private val vm: MuseoViewModel by viewModels()
+    private val vm: MuseoViewModel by viewModels {
+        viewModelFactory {
+            initializer {
+                val session = SessionStore(application)
+                val api = createMuseoApi(BuildConfig.BACKEND_URL) { session.token }
+                MuseoViewModel(GatewayMuseoRepository(api, RoomCatalogStore(MuseoDatabase.get(application)), session))
+            }
+        }
+    }
+    private val weather: WeatherViewModel by viewModels {
+        viewModelFactory { initializer { WeatherViewModel(RetrofitWeatherRepository(createOpenMeteoApi())) } }
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         Configuration.getInstance().userAgentValue = "MuseoDeLosMuseos-Demo/1.0 (academic)"
@@ -31,7 +53,7 @@ class MainActivity : ComponentActivity() {
         }
         setContent {
             MuseoTheme {
-                MuseoApp(vm, onGetLocation = { getDemoLocation() }, onNotify = { showDemoNotification() })
+                MuseoApp(vm, weather, onGetLocation = { getDemoLocation() }, onNotify = { showDemoNotification() })
             }
         }
     }

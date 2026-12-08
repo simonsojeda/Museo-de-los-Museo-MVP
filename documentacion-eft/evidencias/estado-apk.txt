@@ -1,0 +1,27 @@
+APK debug · certificado de desarrollo
+Verifies
+Verified using v1 scheme (JAR signing): false
+Verified using v2 scheme (APK Signature Scheme v2): true
+Verified using v3 scheme (APK Signature Scheme v3): false
+Verified using v3.1 scheme (APK Signature Scheme v3.1): false
+Verified using v4 scheme (APK Signature Scheme v4): false
+Verified for SourceStamp: false
+Number of signers: 1
+Signer #1 certificate DN: C=US, O=Android, CN=Android Debug
+Signer #1 certificate SHA-256 digest: 8e345a2d574ba8716c75ac50539ed1b9be53ecc9da411f0e28c5cf7ff0fb569d
+Signer #1 certificate SHA-1 digest: f531c4647b6856f280eeeb9cc114d2d03b0146fd
+Signer #1 certificate MD5 digest: ca503d5c2bdff7d7293068c36dbc0171
+Signer #1 key algorithm: RSA
+Signer #1 key size (bits): 2048
+Signer #1 public key SHA-256 digest: c0ede653adda140248c87a5ddc4aff370e4e17064d20b954a41ea0a1296c0a04
+Signer #1 public key SHA-1 digest: 16f5782aae30615c5379895b8e05c76ac127370b
+Signer #1 public key MD5 digest: aaef3055ec6dd4dcc389fb83a8ec6701
+65ecb63486bcdf91de3fd6d1724ed0817fd9cb96168a3d3dfe166b5575b83d85  app/build/outputs/apk/debug/app-debug.apk
+
+APK release y localDemo · estado de distribución
+0533c3cac9433edd88c9fd4a1349638cbf1caebdab8864767fc169337fc06f15  app/build/outputs/apk/release/app-release-unsigned.apk
+DOES NOT VERIFY
+ERROR: Missing META-INF/MANIFEST.MF
+9d19ad54d64165c52351c75497f0f6c06e972f5e31f6d87ae09494e4d1dbd59a  app/build/outputs/apk/localDemo/app-localDemo-unsigned.apk
+DOES NOT VERIFY
+ERROR: Missing META-INF/MANIFEST.MF

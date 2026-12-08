@@ -1,0 +1,19 @@
+<?xml version='1.0' encoding='utf-8'?>
+<testsuite name="cl.duoc.museodelosmuseos.data.MuseoViewModelTest" tests="16" skipped="0" failures="0" errors="0" timestamp="2026-12-08T23:43:27" hostname="2d09c2674a56" time="0.899">
+  <testcase name="contratoDeErroresNoMuestraExitoDeEscritura" classname="cl.duoc.museodelosmuseos.data.MuseoViewModelTest" time="0.496" />
+  <testcase name="registroValidoEstableceSesion" classname="cl.duoc.museodelosmuseos.data.MuseoViewModelTest" time="0.013" />
+  <testcase name="loginPublicaCargaYSesionExitosa" classname="cl.duoc.museodelosmuseos.data.MuseoViewModelTest" time="0.014" />
+  <testcase name="altaActualizaListaConElIdDelServidor" classname="cl.duoc.museodelosmuseos.data.MuseoViewModelTest" time="0.055" />
+  <testcase name="carritoActualizaCantidadesInscribeCursoYConservaIdAlReintentar" classname="cl.duoc.museodelosmuseos.data.MuseoViewModelTest" time="0.104" />
+  <testcase name="registroInvalidoNoLlamaAlRepositorio" classname="cl.duoc.museodelosmuseos.data.MuseoViewModelTest" time="0.012" />
+  <testcase name="carritoConStockInsuficienteConservaContenidoYCheckout4xxRenuevaOperacion" classname="cl.duoc.museodelosmuseos.data.MuseoViewModelTest" time="0.013" />
+  <testcase name="modificaProductosComoAdminYSincronizaDatos" classname="cl.duoc.museodelosmuseos.data.MuseoViewModelTest" time="0.017" />
+  <testcase name="escrituraFallidaConservaDatosYAdmiteReintento" classname="cl.duoc.museodelosmuseos.data.MuseoViewModelTest" time="0.048" />
+  <testcase name="editarVerificaGetYEliminarConfirma404YQuitaFavorito" classname="cl.duoc.museodelosmuseos.data.MuseoViewModelTest" time="0.019" />
+  <testcase name="muestraQrsValidosSegunCategoriaYRechazaDesconocidos" classname="cl.duoc.museodelosmuseos.data.MuseoViewModelTest" time="0.02" />
+  <testcase name="bajaRechazadaMantieneMuseoYDevuelveFalloAlFormulario" classname="cl.duoc.museodelosmuseos.data.MuseoViewModelTest" time="0.01" />
+  <testcase name="restauraPerfilDesdeCacheYRecargaRemota" classname="cl.duoc.museodelosmuseos.data.MuseoViewModelTest" time="0.008" />
+  <testcase name="falloDeRedTerminaLaCargaYPublicaError" classname="cl.duoc.museodelosmuseos.data.MuseoViewModelTest" time="0.044" />
+  <testcase name="validacionPerfilPreferenciasFavoritosYAvisos" classname="cl.duoc.museodelosmuseos.data.MuseoViewModelTest" time="0.018" />
+  <testcase name="falloDeGetPosteriorNoPideRepetirLaEscrituraConfirmada" classname="cl.duoc.museodelosmuseos.data.MuseoViewModelTest" time="0.005" />
+  </testsuite>

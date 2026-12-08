@@ -1,0 +1,15 @@
+MySQL 8.4.7	MySQL Community Server - GPL
+eureka-server UP en 18761
+ms-usuarios UP en 18081
+ms-productos UP en 18083
+ms-catalogo UP en 18082
+api-gateway UP en 18080
+Eureka: API-GATEWAY, MS-CATALOGO, MS-PRODUCTOS, MS-USUARIOS
+Retrofit de producción confirmó GET /api/museums y GET /api/catalog contra el Gateway
+Gateway, Feign y cuatro sesiones: OK
+Registro + actualización de perfil: POST 201, PUT 200, GET 200
+Curador publica avisos, Investigador 403, Curador en gestión de productos 403
+ms-catalogo UP en 18082
+CRUD museo: POST 201, GET 200, PUT 200, dato MySQL persiste tras reinicio del servicio
+DELETE 204, GET 404, ausencia confirmada por SELECT
+Swagger /v3/api-docs (3 servicios): OK

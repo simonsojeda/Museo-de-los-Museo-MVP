@@ -1,0 +1,370 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>MuseoViewModel.kt</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">app</a> &gt; <a href="index.source.html" class="el_package">cl.duoc.museodelosmuseos.data</a> &gt; <span class="el_source">MuseoViewModel.kt</span></div><h1>MuseoViewModel.kt</h1><pre class="source lang-java linenums">package cl.duoc.museodelosmuseos.data
+
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import cl.duoc.museodelosmuseos.domain.Validators
+import cl.duoc.museodelosmuseos.domain.money
+import com.google.gson.JsonParser
+import java.io.IOException
+import java.util.Locale
+import java.util.UUID
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+import retrofit2.HttpException
+
+<span class="fc" id="L19">data class MuseoState(</span>
+<span class="fc" id="L20">    val loading: Boolean = false,</span>
+<span class="fc" id="L21">    val error: String? = null,</span>
+<span class="fc" id="L22">    val message: String? = null,</span>
+<span class="fc" id="L23">    val person: UserProfile? = null,</span>
+<span class="fc" id="L24">    val museums: List&lt;MuseumEntity&gt; = emptyList(),</span>
+<span class="fc" id="L25">    val products: List&lt;ProductEntity&gt; = emptyList(),</span>
+<span class="fc" id="L26">    val favorites: List&lt;FavoriteEntity&gt; = emptyList(),</span>
+<span class="fc" id="L27">    val cart: List&lt;CartEntity&gt; = emptyList(),</span>
+<span class="fc" id="L28">    val requests: List&lt;RequestEntity&gt; = emptyList(),</span>
+<span class="fc" id="L29">    val notices: List&lt;NoticeEntity&gt; = emptyList(),</span>
+<span class="fc" id="L30">    val preferences: PreferenceEntity? = null,</span>
+<span class="pc" id="L31">    val scans: List&lt;ScanEntity&gt; = emptyList()</span>
+) {
+    fun visibleNotices(): List&lt;NoticeEntity&gt; {
+<span class="fc bfc" id="L34" title="All 2 branches covered.">        val user = person ?: return emptyList()</span>
+<span class="pc bpc" id="L35" title="1 of 2 branches missed.">        val activity = requests.filter { it.userId == user.id }.map {</span>
+<span class="fc bfc" id="L36" title="All 2 branches covered.">            NoticeEntity(-it.id, user.id, if (it.updatedAt == it.createdAt) &quot;Solicitud recibida&quot; else &quot;Estado actualizado&quot;,</span>
+<span class="fc" id="L37">                &quot;${it.title} · ${it.status}&quot;, &quot;requests&quot;, it.updatedAt)</span>
+        }
+<span class="fc" id="L39">        return (notices + activity).sortedByDescending { it.createdAt }</span>
+    }
+<span class="fc" id="L41">}</span>
+
+<span class="fc" id="L43">class MuseoViewModel(private val repo: MuseoRepository) : ViewModel() {</span>
+<span class="fc" id="L44">    private val mutableState = MutableStateFlow(MuseoState())</span>
+<span class="fc" id="L45">    val state = mutableState.asStateFlow()</span>
+    private var scanJob: Job? = null
+    private var actionJob: Job? = null
+    private var pendingCheckout: CheckoutDto? = null
+<span class="fc" id="L49">    private val pendingEnrollments = mutableMapOf&lt;Int, String&gt;()</span>
+
+<span class="fc" id="L51">    init {</span>
+<span class="fc" id="L52">        action(clearExpiredSession = true) {</span>
+<span class="fc" id="L53">            val cache = repo.cachedCatalog()</span>
+<span class="fc" id="L54">            update { it.copy(museums = cache.museums, products = cache.products) }</span>
+<span class="fc bfc" id="L55" title="All 2 branches covered.">            repo.restore()?.let {</span>
+<span class="fc" id="L56">                startSession(it)</span>
+<span class="fc" id="L57">                refresh(it)</span>
+<span class="fc" id="L58">            }</span>
+<span class="fc" id="L59">        }</span>
+<span class="fc" id="L60">    }</span>
+
+    fun login(email: String, password: String, role: String, result: (Boolean) -&gt; Unit) {
+<span class="pc bpc" id="L63" title="1 of 2 branches missed.">        val validation = Validators.email(email) ?: Validators.password(password)</span>
+<span class="pc bpc" id="L64" title="1 of 2 branches missed.">        if (validation != null) {</span>
+<span class="nc" id="L65">            fail(validation)</span>
+<span class="nc" id="L66">            result(false)</span>
+<span class="nc" id="L67">            return</span>
+        }
+<span class="fc" id="L69">        authenticate(result) { repo.login(LoginDto(email.trim(), password, role)) }</span>
+<span class="fc" id="L70">    }</span>
+
+    fun register(name: String, email: String, password: String, avatar: Int, result: (Boolean) -&gt; Unit) {
+<span class="pc bpc" id="L73" title="1 of 4 branches missed.">        val validation = Validators.name(name) ?: Validators.email(email) ?: Validators.password(password)</span>
+<span class="fc bfc" id="L74" title="All 2 branches covered.">        if (validation != null) {</span>
+<span class="fc" id="L75">            fail(validation)</span>
+<span class="fc" id="L76">            result(false)</span>
+<span class="fc" id="L77">            return</span>
+        }
+<span class="fc" id="L79">        authenticate(result) { repo.register(RegisterDto(name.trim(), email.trim(), password, avatar)) }</span>
+<span class="fc" id="L80">    }</span>
+
+    private fun authenticate(result: (Boolean) -&gt; Unit, login: suspend () -&gt; UserProfile) {
+<span class="fc" id="L83">        var authenticated = false</span>
+<span class="pc bpc" id="L84" title="1 of 2 branches missed.">        action(onFailure = { if (!authenticated) result(false) }) {</span>
+<span class="fc" id="L85">            val user = login()</span>
+<span class="fc" id="L86">            startSession(user)</span>
+<span class="fc" id="L87">            authenticated = true</span>
+<span class="fc" id="L88">            result(true)</span>
+<span class="fc" id="L89">            refresh(user)</span>
+<span class="fc" id="L90">        }</span>
+<span class="fc" id="L91">    }</span>
+
+    fun signOut() {
+<span class="pc bpc" id="L94" title="1 of 2 branches missed.">        actionJob?.cancel()</span>
+<span class="fc" id="L95">        repo.logout()</span>
+<span class="fc" id="L96">        clearSession()</span>
+<span class="fc" id="L97">    }</span>
+
+<span class="fc" id="L99">    fun consumeMessage() = update { it.copy(message = null, error = null) }</span>
+
+<span class="fc" id="L101">    fun syncWithApi() = signedAction { user -&gt;</span>
+<span class="fc" id="L102">        refresh(user)</span>
+<span class="fc" id="L103">        inform(&quot;Catálogo y datos actualizados desde el Gateway&quot;)</span>
+<span class="fc" id="L104">    }</span>
+
+<span class="fc" id="L106">    fun refreshActivity() = signedAction {</span>
+<span class="fc" id="L107">        val requests = repo.requests()</span>
+<span class="fc" id="L108">        val notices = repo.notices()</span>
+<span class="fc" id="L109">        update { it.copy(requests = requests, notices = notices) }</span>
+<span class="fc" id="L110">    }</span>
+
+    fun renameProfile(name: String) {
+<span class="fc" id="L113">        val validation = Validators.name(name)</span>
+<span class="fc bfc" id="L114" title="All 2 branches covered.">        if (validation != null) {</span>
+<span class="fc" id="L115">            fail(validation)</span>
+<span class="fc" id="L116">            return</span>
+        }
+<span class="fc" id="L118">        signedAction {</span>
+<span class="fc" id="L119">            val user = repo.rename(name.trim())</span>
+<span class="fc" id="L120">            update { it.copy(person = user) }</span>
+<span class="fc" id="L121">            inform(&quot;Perfil actualizado&quot;)</span>
+<span class="fc" id="L122">        }</span>
+<span class="fc" id="L123">    }</span>
+
+<span class="fc" id="L125">    fun updatePreferences(value: PreferenceEntity) = signedAction { user -&gt;</span>
+<span class="fc bfc" id="L126" title="All 2 branches covered.">        if (value.userId == user.id) {</span>
+<span class="fc" id="L127">            val preferences = repo.updatePreferences(value)</span>
+<span class="fc" id="L128">            update { it.copy(preferences = preferences) }</span>
+        }
+<span class="fc" id="L130">    }</span>
+
+<span class="fc" id="L132">    fun toggleFavorite(id: Int) = signedAction { user -&gt;</span>
+<span class="pc bpc" id="L133" title="1 of 2 branches missed.">        val present = state.value.favorites.any { it.museumId == id }</span>
+<span class="fc bfc" id="L134" title="All 2 branches covered.">        repo.setFavorite(id, !present)</span>
+<span class="fc bfc" id="L135" title="All 2 branches covered.">        update {</span>
+<span class="pc bpc" id="L136" title="1 of 2 branches missed.">            val remaining = it.favorites.filterNot { favorite -&gt; favorite.museumId == id }</span>
+<span class="fc bfc" id="L137" title="All 2 branches covered.">            it.copy(favorites = if (present) remaining else remaining + FavoriteEntity(user.id, id))</span>
+        }
+<span class="fc" id="L139">    }</span>
+
+<span class="fc" id="L141">    fun saveMuseum(value: MuseumEntity, result: (Boolean) -&gt; Unit = {}) = signedAction(onFailure = { result(false) }) {</span>
+<span class="fc" id="L142">        val saved = repo.saveMuseum(value)</span>
+<span class="fc" id="L143">        val verified = verifyMuseum { repo.museum(saved.id) }</span>
+<span class="fc bfc" id="L144" title="All 2 branches covered.">        val current = verified ?: saved</span>
+<span class="fc" id="L145">        update { it.copy(museums = (it.museums.filterNot { museum -&gt; museum.id == current.id } + current).sortedBy { m -&gt; m.name }) }</span>
+<span class="fc bfc" id="L146" title="All 2 branches covered.">        inform(if (verified != null) &quot;Ficha guardada y verificada&quot; else &quot;Ficha guardada. No se pudo volver a consultar.&quot;)</span>
+<span class="fc" id="L147">        result(true)</span>
+<span class="fc" id="L148">    }</span>
+
+<span class="fc" id="L150">    fun deleteMuseum(id: Int, result: (Boolean) -&gt; Unit = {}) = signedAction(onFailure = { result(false) }) {</span>
+<span class="fc" id="L151">        repo.deleteMuseum(id)</span>
+<span class="fc" id="L152">        val missing = verifyMuseum {</span>
+<span class="fc" id="L153">            try {</span>
+<span class="nc" id="L154">                repo.museum(id)</span>
+<span class="nc" id="L155">                false</span>
+<span class="fc" id="L156">            } catch (error: HttpException) {</span>
+<span class="pc bpc" id="L157" title="2 of 4 branches missed.">                if (error.code() == 404) true else throw error</span>
+            }
+        }
+<span class="fc" id="L160">        update { state -&gt;</span>
+<span class="fc" id="L161">            state.copy(</span>
+<span class="pc bpc" id="L162" title="1 of 2 branches missed.">                museums = state.museums.filterNot { it.id == id },</span>
+<span class="pc bpc" id="L163" title="1 of 2 branches missed.">                favorites = state.favorites.filterNot { it.museumId == id }</span>
+            )
+        }
+<span class="fc bfc" id="L166" title="All 2 branches covered.">        inform(if (missing == true) &quot;Ficha eliminada y verificada&quot; else &quot;Ficha eliminada. No se pudo confirmar la consulta posterior.&quot;)</span>
+<span class="fc" id="L167">        result(true)</span>
+<span class="fc" id="L168">    }</span>
+
+    private suspend fun &lt;T&gt; verifyMuseum(read: suspend () -&gt; T): T? =
+<span class="fc" id="L171">        try {</span>
+<span class="fc" id="L172">            read()</span>
+<span class="nc" id="L173">        } catch (cancelled: CancellationException) {</span>
+<span class="nc" id="L174">            throw cancelled</span>
+<span class="fc" id="L175">        } catch (_: Exception) {</span>
+            // El Gateway ya confirmó la escritura. Evitar presentar un fallo de lectura como fallo de escritura.
+<span class="fc" id="L177">            null</span>
+<span class="fc" id="L178">        }</span>
+
+<span class="fc" id="L180">    fun saveProduct(value: ProductEntity) = signedAction {</span>
+<span class="fc" id="L181">        val saved = repo.saveProduct(value)</span>
+<span class="fc" id="L182">        mergeProduct(saved)</span>
+<span class="fc" id="L183">        inform(&quot;Artículo guardado&quot;)</span>
+<span class="fc" id="L184">    }</span>
+
+<span class="fc" id="L186">    fun deleteProduct(id: Int) = signedAction {</span>
+<span class="fc" id="L187">        repo.deleteProduct(id)</span>
+<span class="fc bfc" id="L188" title="All 2 branches covered.">        update { it.copy(products = it.products.filterNot { product -&gt; product.id == id }) }</span>
+<span class="fc" id="L189">        inform(&quot;Artículo eliminado&quot;)</span>
+<span class="fc" id="L190">    }</span>
+
+<span class="fc" id="L192">    fun addCart(product: ProductEntity, quantity: Int = 1) = signedAction { user -&gt;</span>
+<span class="fc bfc" id="L193" title="All 2 branches covered.">        if (product.category == &quot;Cursos&quot;) {</span>
+<span class="fc" id="L194">            val operation = pendingEnrollments.getOrPut(product.id, ::operationId)</span>
+<span class="fc" id="L195">            val request = retryable(</span>
+<span class="fc" id="L196">                request = { repo.enroll(EnrollmentDto(product.id, operation)) },</span>
+<span class="fc" id="L197">                clear = { pendingEnrollments.remove(product.id) }</span>
+            )
+<span class="fc" id="L199">            mergeRequest(request)</span>
+<span class="fc" id="L200">            update { snapshot -&gt;</span>
+<span class="fc" id="L201">                snapshot.copy(products = snapshot.products.map {</span>
+<span class="fc bfc" id="L202" title="All 2 branches covered.">                    if (it.id == product.id) it.copy(stock = (it.stock - 1).coerceAtLeast(0)) else it</span>
+                })
+            }
+<span class="fc" id="L205">            inform(&quot;Inscripción registrada&quot;)</span>
+        } else {
+<span class="pc bpc" id="L207" title="1 of 4 branches missed.">            val original = state.value.cart.firstOrNull { it.productId == product.id }?.quantity ?: 0</span>
+<span class="fc" id="L208">            saveQuantity(user.id, product.id, original + quantity)</span>
+<span class="fc" id="L209">            inform(&quot;Agregado al carrito&quot;)</span>
+        }
+<span class="fc" id="L211">    }</span>
+
+<span class="fc" id="L213">    fun changeQuantity(productId: Int, quantity: Int) = signedAction { user -&gt;</span>
+<span class="fc" id="L214">        saveQuantity(user.id, productId, quantity.coerceAtLeast(0))</span>
+<span class="fc" id="L215">    }</span>
+
+<span class="fc" id="L217">    fun checkout(zone: String, express: Boolean) = signedAction {</span>
+<span class="pc bpc" id="L218" title="4 of 10 branches missed.">        val input = pendingCheckout?.takeIf { it.zone == zone &amp;&amp; it.express == express }</span>
+<span class="fc" id="L219">            ?: CheckoutDto(zone, express, operationId()).also { pendingCheckout = it }</span>
+<span class="fc" id="L220">        val request = retryable(request = { repo.checkout(input) }, clear = { pendingCheckout = null })</span>
+<span class="fc" id="L221">        mergeRequest(request)</span>
+<span class="fc" id="L222">        update { it.copy(cart = emptyList()) }</span>
+<span class="fc" id="L223">        inform(&quot;Solicitud guardada · Total ${money(request.amount)}&quot;)</span>
+<span class="fc" id="L224">    }</span>
+
+<span class="fc" id="L226">    fun setRequestStatus(id: Int, status: String) = signedAction {</span>
+<span class="fc" id="L227">        mergeRequest(repo.setStatus(id, status))</span>
+<span class="fc" id="L228">        inform(&quot;Estado actualizado a $status&quot;)</span>
+<span class="fc" id="L229">    }</span>
+
+    fun publishNotice(title: String, content: String) {
+<span class="pc bpc" id="L232" title="1 of 4 branches missed.">        if (title.isBlank() || content.isBlank()) {</span>
+<span class="fc" id="L233">            fail(&quot;Completa el título y el mensaje&quot;)</span>
+<span class="fc" id="L234">            return</span>
+        }
+<span class="fc" id="L236">        signedAction {</span>
+<span class="fc" id="L237">            val notice = repo.publish(title.trim(), content.trim())</span>
+<span class="fc" id="L238">            update { it.copy(notices = listOf(notice) + it.notices) }</span>
+<span class="fc" id="L239">            inform(&quot;Aviso publicado&quot;)</span>
+<span class="fc" id="L240">        }</span>
+<span class="fc" id="L241">    }</span>
+
+<span class="fc" id="L243">    fun registerScan(raw: String) = signedAction { user -&gt;</span>
+<span class="fc" id="L244">        val text = raw.trim().uppercase(Locale.ROOT)</span>
+<span class="fc" id="L245">        val snapshot = state.value</span>
+<span class="fc" id="L246">        val id = text.substringAfter(':', &quot;&quot;).toIntOrNull()</span>
+<span class="fc bfc" id="L247" title="All 4 branches covered.">        val label = when (text.substringBefore(':')) {</span>
+<span class="pc bpc" id="L248" title="3 of 6 branches missed.">            &quot;MUSEO&quot; -&gt; snapshot.museums.firstOrNull { it.id == id }?.name</span>
+<span class="pc bpc" id="L249" title="3 of 6 branches missed.">            &quot;PRODUCTO&quot; -&gt; snapshot.products.firstOrNull { it.id == id }?.title</span>
+<span class="pc bpc" id="L250" title="1 of 8 branches missed.">            &quot;CURSO&quot; -&gt; snapshot.products.firstOrNull { it.id == id &amp;&amp; it.category == &quot;Cursos&quot; }?.title</span>
+<span class="fc" id="L251">            else -&gt; null</span>
+        }
+<span class="fc bfc" id="L253" title="All 2 branches covered.">        if (label == null) {</span>
+<span class="fc" id="L254">            fail(&quot;Código no reconocido: usa MUSEO:1 o PRODUCTO:1&quot;)</span>
+        } else {
+<span class="fc" id="L256">            repo.addScan(ScanEntity(userId = user.id, code = text, result = label))</span>
+<span class="fc" id="L257">            inform(&quot;Código identificado: $label&quot;)</span>
+        }
+<span class="fc" id="L259">    }</span>
+
+    private suspend fun saveQuantity(userId: Int, productId: Int, quantity: Int) {
+<span class="fc" id="L262">        repo.setQuantity(productId, quantity)</span>
+<span class="fc" id="L263">        pendingCheckout = null</span>
+<span class="fc" id="L264">        update {</span>
+<span class="pc bpc" id="L265" title="1 of 2 branches missed.">            val other = it.cart.filterNot { line -&gt; line.productId == productId }</span>
+<span class="fc" id="L266">            it.copy(cart = if (quantity == 0) other else (other + CartEntity(userId, productId, quantity)).sortedBy { line -&gt; line.productId })</span>
+        }
+<span class="fc" id="L268">    }</span>
+
+<span class="fc" id="L270">    private suspend fun refresh(user: UserProfile) {</span>
+        // Las listas personales se cargan por rol. La caché solo contiene publicaciones públicas.
+<span class="fc" id="L272">        val catalog = repo.refreshCatalog()</span>
+<span class="fc bfc" id="L273" title="All 2 branches covered.">        val products = if (user.role == &quot;ADMIN&quot;) repo.managedProducts() else catalog.products</span>
+<span class="fc" id="L274">        update { it.copy(museums = catalog.museums, products = products) }</span>
+<span class="fc" id="L275">        val preferences = repo.preferences(user.id)</span>
+<span class="fc bfc" id="L276" title="All 2 branches covered.">        val favorites = if (user.role == &quot;CLIENTE&quot;) repo.favorites() else emptyList()</span>
+<span class="fc bfc" id="L277" title="All 2 branches covered.">        val cart = if (user.role == &quot;CLIENTE&quot;) repo.cart() else emptyList()</span>
+<span class="fc" id="L278">        val requests = repo.requests()</span>
+<span class="fc" id="L279">        val notices = repo.notices()</span>
+<span class="fc" id="L280">        update { it.copy(preferences = preferences, favorites = favorites, cart = cart, requests = requests, notices = notices) }</span>
+<span class="fc" id="L281">    }</span>
+
+    private fun startSession(user: UserProfile) {
+<span class="fc" id="L284">        update { it.copy(person = user) }</span>
+<span class="pc bpc" id="L285" title="1 of 2 branches missed.">        scanJob?.cancel()</span>
+<span class="fc" id="L286">        scanJob = viewModelScope.launch {</span>
+<span class="fc" id="L287">            repo.scans(user.id).collect { scans -&gt; update { it.copy(scans = scans) } }</span>
+<span class="fc" id="L288">        }</span>
+<span class="fc" id="L289">    }</span>
+
+    private fun clearSession() {
+<span class="fc bfc" id="L292" title="All 2 branches covered.">        scanJob?.cancel()</span>
+<span class="fc" id="L293">        pendingCheckout = null</span>
+<span class="fc" id="L294">        pendingEnrollments.clear()</span>
+<span class="fc" id="L295">        update { MuseoState(museums = it.museums, products = it.products.filter(ProductEntity::active)) }</span>
+<span class="fc" id="L296">    }</span>
+
+<span class="fc" id="L298">    private fun mergeProduct(saved: ProductEntity) = update {</span>
+<span class="fc" id="L299">        it.copy(products = (it.products.filterNot { product -&gt; product.id == saved.id } + saved).sortedBy { p -&gt; p.title })</span>
+<span class="fc" id="L300">    }</span>
+
+<span class="fc" id="L302">    private fun mergeRequest(saved: RequestEntity) = update {</span>
+<span class="fc" id="L303">        it.copy(requests = (it.requests.filterNot { request -&gt; request.id == saved.id } + saved).sortedByDescending { r -&gt; r.createdAt })</span>
+<span class="fc" id="L304">    }</span>
+
+<span class="fc" id="L306">    private fun signedAction(onFailure: () -&gt; Unit = {}, block: suspend (UserProfile) -&gt; Unit) {</span>
+<span class="fc" id="L307">        val user = state.value.person</span>
+<span class="pc bpc" id="L308" title="2 of 4 branches missed.">        if (user == null || state.value.loading) {</span>
+<span class="nc" id="L309">            onFailure()</span>
+<span class="nc" id="L310">            return</span>
+        }
+<span class="fc" id="L312">        action(onFailure = onFailure) { block(user) }</span>
+<span class="fc" id="L313">    }</span>
+
+<span class="pc" id="L315">    private fun action(clearExpiredSession: Boolean = false, onFailure: () -&gt; Unit = {}, block: suspend () -&gt; Unit) {</span>
+<span class="pc bpc" id="L316" title="1 of 2 branches missed.">        if (state.value.loading) return</span>
+<span class="fc" id="L317">        update { it.copy(loading = true, error = null, message = null) }</span>
+<span class="fc" id="L318">        actionJob = viewModelScope.launch {</span>
+<span class="fc" id="L319">            try {</span>
+<span class="fc" id="L320">                block()</span>
+<span class="nc" id="L321">            } catch (cancelled: CancellationException) {</span>
+<span class="nc" id="L322">                throw cancelled</span>
+<span class="fc" id="L323">            } catch (exception: Exception) {</span>
+<span class="fc bfc" id="L324" title="All 4 branches covered.">                if (exception is HttpException &amp;&amp; exception.code() == 401 &amp;&amp;</span>
+<span class="pc bpc" id="L325" title="3 of 4 branches missed.">                    (state.value.person != null || clearExpiredSession)) {</span>
+<span class="fc" id="L326">                    repo.logout()</span>
+<span class="fc" id="L327">                    clearSession()</span>
+                }
+<span class="fc" id="L329">                fail(errorMessage(exception))</span>
+<span class="fc" id="L330">                onFailure()</span>
+            } finally {
+<span class="fc" id="L332">                update { it.copy(loading = false) }</span>
+            }
+<span class="fc" id="L334">        }</span>
+<span class="fc" id="L335">    }</span>
+
+<span class="fc" id="L337">    private fun update(transform: (MuseoState) -&gt; MuseoState) = mutableState.update(transform)</span>
+<span class="fc" id="L338">    private fun fail(text: String) = update { it.copy(error = text, message = text) }</span>
+<span class="fc" id="L339">    private fun inform(text: String) = update { it.copy(error = null, message = text) }</span>
+<span class="fc" id="L340">    private fun operationId() = UUID.randomUUID().toString()</span>
+
+<span class="fc" id="L342">    private suspend fun &lt;T&gt; retryable(request: suspend () -&gt; T, clear: () -&gt; Unit): T {</span>
+<span class="fc" id="L343">        return try {</span>
+<span class="fc" id="L344">            request().also { clear() }</span>
+<span class="fc" id="L345">        } catch (e: HttpException) {</span>
+<span class="pc bpc" id="L346" title="3 of 6 branches missed.">            if (e.code() in 400..499) clear()</span>
+<span class="fc" id="L347">            throw e</span>
+        }
+    }
+
+    private fun errorMessage(exception: Exception): String {
+<span class="fc bfc" id="L352" title="All 2 branches covered.">        if (exception is IOException) return &quot;Sin conexión con el Gateway&quot;</span>
+<span class="pc bpc" id="L353" title="1 of 2 branches missed.">        if (exception is HttpException) {</span>
+<span class="pc" id="L354">            val detail = runCatching {</span>
+<span class="pc bpc" id="L355" title="3 of 6 branches missed.">                val body = exception.response()?.errorBody()?.string() ?: return@runCatching null</span>
+<span class="fc bfc" id="L356" title="All 2 branches covered.">                JsonParser.parseString(body).asJsonObject.get(&quot;detail&quot;)?.asString</span>
+<span class="pc bpc" id="L357" title="1 of 2 branches missed.">            }.getOrNull()</span>
+<span class="fc bfc" id="L358" title="All 5 branches covered.">            return when (exception.code()) {</span>
+<span class="fc" id="L359">                401 -&gt; &quot;Credenciales incorrectas o sesión vencida&quot;</span>
+<span class="fc" id="L360">                403 -&gt; &quot;Tu perfil no tiene permiso para esta operación&quot;</span>
+<span class="pc bpc" id="L361" title="1 of 2 branches missed.">                404 -&gt; detail ?: &quot;El recurso ya no está disponible&quot;</span>
+<span class="pc bpc" id="L362" title="1 of 2 branches missed.">                409 -&gt; detail ?: &quot;La operación entra en conflicto con los datos actuales&quot;</span>
+<span class="fc bfc" id="L363" title="All 2 branches covered.">                else -&gt; detail ?: &quot;El Gateway respondió con HTTP ${exception.code()}&quot;</span>
+            }
+        }
+<span class="nc" id="L366">        return &quot;No fue posible completar la operación&quot;</span>
+    }
+
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.13.202504020838</span></div></body></html>

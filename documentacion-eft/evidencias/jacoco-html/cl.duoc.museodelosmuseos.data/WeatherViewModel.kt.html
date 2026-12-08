@@ -1,0 +1,47 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>WeatherViewModel.kt</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">app</a> &gt; <a href="index.source.html" class="el_package">cl.duoc.museodelosmuseos.data</a> &gt; <span class="el_source">WeatherViewModel.kt</span></div><h1>WeatherViewModel.kt</h1><pre class="source lang-java linenums">package cl.duoc.museodelosmuseos.data
+
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import java.io.IOException
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.launch
+import retrofit2.HttpException
+
+sealed interface WeatherStatus {
+    data object Idle : WeatherStatus
+    data object Loading : WeatherStatus
+<span class="pc" id="L16">    data class Ready(val reading: WeatherReading) : WeatherStatus</span>
+<span class="pc" id="L17">    data class Error(val message: String) : WeatherStatus</span>
+}
+
+<span class="fc" id="L20">data class WeatherState(val coordinates: Coordinates? = null, val status: WeatherStatus = WeatherStatus.Idle)</span>
+
+<span class="fc" id="L22">class WeatherViewModel(private val repository: WeatherRepository) : ViewModel() {</span>
+<span class="fc" id="L23">    private val mutableState = MutableStateFlow(WeatherState())</span>
+<span class="fc" id="L24">    val state = mutableState.asStateFlow()</span>
+    private var request: Job? = null
+
+<span class="fc" id="L27">    fun load(coordinates: Coordinates, refresh: Boolean = false) {</span>
+<span class="fc bfc" id="L28" title="All 4 branches covered.">        if (!refresh &amp;&amp; state.value.coordinates == coordinates) return</span>
+<span class="fc bfc" id="L29" title="All 2 branches covered.">        request?.cancel()</span>
+<span class="fc" id="L30">        mutableState.value = WeatherState(coordinates, WeatherStatus.Loading)</span>
+<span class="fc" id="L31">        request = viewModelScope.launch {</span>
+<span class="fc" id="L32">            val status = try {</span>
+<span class="fc" id="L33">                WeatherStatus.Ready(repository.current(coordinates))</span>
+<span class="fc" id="L34">            } catch (cancelled: CancellationException) {</span>
+<span class="fc" id="L35">                throw cancelled</span>
+<span class="fc" id="L36">            } catch (offline: IOException) {</span>
+<span class="fc" id="L37">                WeatherStatus.Error(&quot;Sin conexión con Open-Meteo&quot;)</span>
+<span class="fc" id="L38">            } catch (http: HttpException) {</span>
+<span class="fc" id="L39">                WeatherStatus.Error(&quot;Open-Meteo respondió con HTTP ${http.code()}&quot;)</span>
+<span class="fc" id="L40">            } catch (invalid: Exception) {</span>
+<span class="fc" id="L41">                WeatherStatus.Error(&quot;Open-Meteo devolvió datos incompletos&quot;)</span>
+            }
+<span class="fc" id="L43">            mutableState.value = WeatherState(coordinates, status)</span>
+<span class="fc" id="L44">        }</span>
+<span class="fc" id="L45">    }</span>
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.13.202504020838</span></div></body></html>

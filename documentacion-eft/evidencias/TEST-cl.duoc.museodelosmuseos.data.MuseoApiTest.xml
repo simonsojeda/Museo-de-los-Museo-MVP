@@ -1,0 +1,9 @@
+<?xml version='1.0' encoding='utf-8'?>
+<testsuite name="cl.duoc.museodelosmuseos.data.MuseoApiTest" tests="6" skipped="0" failures="0" errors="0" timestamp="2026-12-08T23:43:26" hostname="2d09c2674a56" time="0.72">
+  <testcase name="loginDeserializaPerfilYOmitelTokenAnterior" classname="cl.duoc.museodelosmuseos.data.MuseoApiTest" time="0.021" />
+  <testcase name="catalogoDeserializaCursoPublicado" classname="cl.duoc.museodelosmuseos.data.MuseoApiTest" time="0.059" />
+  <testcase name="distingueErroresHttp" classname="cl.duoc.museodelosmuseos.data.MuseoApiTest" time="0.289" />
+  <testcase name="checkoutEnviaZonaYOperacionSinPrecioDelCliente" classname="cl.duoc.museodelosmuseos.data.MuseoApiTest" time="0.034" />
+  <testcase name="crudProductoTransmiteCambiosYAceptaBaja204" classname="cl.duoc.museodelosmuseos.data.MuseoApiTest" time="0.123" />
+  <testcase name="crudMuseoRespetaIdAsignadoPorServidor" classname="cl.duoc.museodelosmuseos.data.MuseoApiTest" time="0.193" />
+  </testsuite>

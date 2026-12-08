@@ -1,0 +1,5 @@
+<?xml version='1.0' encoding='utf-8'?>
+<testsuite name="cl.duoc.museodelosmuseos.data.WeatherRepositoryTest" tests="2" skipped="0" failures="0" errors="0" timestamp="2026-12-08T23:43:28" hostname="2d09c2674a56" time="0.202">
+  <testcase name="elRepositorioPropagaHttpYRedYRechazaDatosInvalidos" classname="cl.duoc.museodelosmuseos.data.WeatherRepositoryTest" time="0.164" />
+  <testcase name="retrofitEnviaCoordenadasCamposYZonaYLeeLaRespuesta" classname="cl.duoc.museodelosmuseos.data.WeatherRepositoryTest" time="0.038" />
+  </testsuite>

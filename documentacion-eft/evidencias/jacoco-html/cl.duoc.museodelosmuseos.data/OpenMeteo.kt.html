@@ -1,0 +1,74 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>OpenMeteo.kt</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">app</a> &gt; <a href="index.source.html" class="el_package">cl.duoc.museodelosmuseos.data</a> &gt; <span class="el_source">OpenMeteo.kt</span></div><h1>OpenMeteo.kt</h1><pre class="source lang-java linenums">package cl.duoc.museodelosmuseos.data
+
+import com.google.gson.annotations.SerializedName
+import retrofit2.Retrofit
+import retrofit2.converter.gson.GsonConverterFactory
+import retrofit2.http.GET
+import retrofit2.http.Query
+
+const val OPEN_METEO_URL = &quot;https://api.open-meteo.com/&quot;
+
+interface OpenMeteoApi {
+    @GET(&quot;v1/forecast&quot;)
+<span class="fc" id="L13">    suspend fun current(</span>
+        @Query(&quot;latitude&quot;) latitude: Double,
+        @Query(&quot;longitude&quot;) longitude: Double,
+<span class="fc" id="L16">        @Query(&quot;current&quot;) fields: String = &quot;temperature_2m,relative_humidity_2m&quot;,</span>
+<span class="fc" id="L17">        @Query(&quot;timezone&quot;) timezone: String = &quot;auto&quot;</span>
+    ): WeatherResponse
+}
+
+<span class="nc" id="L21">data class WeatherResponse(</span>
+<span class="pc" id="L22">    val current: CurrentWeather?,</span>
+<span class="pc" id="L23">    @SerializedName(&quot;current_units&quot;) val units: WeatherUnits?,</span>
+<span class="pc" id="L24">    val timezone: String?</span>
+)
+
+<span class="nc" id="L27">data class CurrentWeather(</span>
+<span class="pc" id="L28">    val time: String?,</span>
+<span class="pc" id="L29">    @SerializedName(&quot;temperature_2m&quot;) val temperature: Double?,</span>
+<span class="pc" id="L30">    @SerializedName(&quot;relative_humidity_2m&quot;) val humidity: Int?</span>
+)
+
+<span class="nc" id="L33">data class WeatherUnits(</span>
+<span class="pc" id="L34">    @SerializedName(&quot;temperature_2m&quot;) val temperature: String?,</span>
+<span class="pc" id="L35">    @SerializedName(&quot;relative_humidity_2m&quot;) val humidity: String?</span>
+)
+
+<span class="fc" id="L38">data class Coordinates(val latitude: Double, val longitude: Double)</span>
+
+<span class="fc" id="L40">data class WeatherReading(</span>
+<span class="pc" id="L41">    val temperature: Double,</span>
+<span class="pc" id="L42">    val humidity: Int,</span>
+<span class="pc" id="L43">    val temperatureUnit: String,</span>
+<span class="pc" id="L44">    val humidityUnit: String,</span>
+<span class="pc" id="L45">    val time: String,</span>
+<span class="pc" id="L46">    val timezone: String</span>
+)
+
+<span class="nc" id="L49">fun createOpenMeteoApi(baseUrl: String = OPEN_METEO_URL): OpenMeteoApi =</span>
+<span class="fc" id="L50">    Retrofit.Builder().baseUrl(baseUrl).addConverterFactory(GsonConverterFactory.create())</span>
+<span class="fc" id="L51">        .build().create(OpenMeteoApi::class.java)</span>
+
+fun interface WeatherRepository {
+    suspend fun current(coordinates: Coordinates): WeatherReading
+}
+
+<span class="fc" id="L57">class RetrofitWeatherRepository(private val api: OpenMeteoApi) : WeatherRepository {</span>
+<span class="fc" id="L58">    override suspend fun current(coordinates: Coordinates): WeatherReading {</span>
+<span class="pc bpc" id="L59" title="2 of 14 branches missed.">        require(coordinates.latitude in -90.0..90.0 &amp;&amp; coordinates.longitude in -180.0..180.0) {</span>
+<span class="fc" id="L60">            &quot;Coordenadas fuera de rango&quot;</span>
+        }
+<span class="fc" id="L62">        val response = api.current(coordinates.latitude, coordinates.longitude)</span>
+<span class="pc bpc" id="L63" title="1 of 2 branches missed.">        val current = requireNotNull(response.current)</span>
+<span class="fc bfc" id="L64" title="All 2 branches covered.">        val units = requireNotNull(response.units)</span>
+<span class="pc bpc" id="L65" title="1 of 2 branches missed.">        val temperature = requireNotNull(current.temperature)</span>
+<span class="pc bpc" id="L66" title="1 of 2 branches missed.">        val humidity = requireNotNull(current.humidity)</span>
+<span class="pc bpc" id="L67" title="7 of 14 branches missed.">        require(temperature.isFinite() &amp;&amp; humidity in 0..100)</span>
+<span class="fc" id="L68">        return WeatherReading(</span>
+<span class="pc bpc" id="L69" title="2 of 4 branches missed.">            temperature, humidity, requireNotNull(units.temperature), requireNotNull(units.humidity),</span>
+<span class="pc bpc" id="L70" title="2 of 4 branches missed.">            requireNotNull(current.time), requireNotNull(response.timezone)</span>
+        )
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.13.202504020838</span></div></body></html>

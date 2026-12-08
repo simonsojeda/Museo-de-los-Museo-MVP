@@ -1,0 +1,9 @@
+<?xml version='1.0' encoding='utf-8'?>
+<testsuite name="cl.duoc.museodelosmuseos.domain.RulesTest" tests="6" skipped="0" failures="0" errors="0" timestamp="2026-12-08T23:43:37" hostname="2d09c2674a56" time="0.045">
+  <testcase name="valida correo y contrasena" classname="cl.duoc.museodelosmuseos.domain.RulesTest" time="0.002" />
+  <testcase name="calculaTarifasPorZonaYRechazaEntradasInvalidas" classname="cl.duoc.museodelosmuseos.domain.RulesTest" time="0.013" />
+  <testcase name="carritoCalculaSubtotalPesoYDetectaProductoAusente" classname="cl.duoc.museodelosmuseos.domain.RulesTest" time="0.003" />
+  <testcase name="express tiene mayor costo" classname="cl.duoc.museodelosmuseos.domain.RulesTest" time="0.0" />
+  <testcase name="validaLongitudesCoordenadasYNumeros" classname="cl.duoc.museodelosmuseos.domain.RulesTest" time="0.015" />
+  <testcase name="calculo de tarifa ficticia" classname="cl.duoc.museodelosmuseos.domain.RulesTest" time="0.0" />
+  </testsuite>
