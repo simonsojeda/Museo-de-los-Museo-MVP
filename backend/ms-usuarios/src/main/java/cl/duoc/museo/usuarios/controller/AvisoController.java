@@ -26,7 +26,7 @@ public class AvisoController {
     }
 
     @PostMapping
-    @PreAuthorize("hasRole('ADMIN')")
+    @PreAuthorize("hasAnyRole('ADMIN','CURADOR')")
     @ResponseStatus(HttpStatus.CREATED)
     Notice publish(@Valid @RequestBody NoticeInput input) {
         return notices.publish(input);

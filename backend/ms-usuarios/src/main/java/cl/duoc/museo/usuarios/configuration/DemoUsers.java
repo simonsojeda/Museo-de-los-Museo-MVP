@@ -16,6 +16,7 @@ public class DemoUsers {
             if (password.length() < 8) throw new IllegalArgumentException("MUSEO_DEMO_PASSWORD requiere al menos 8 caracteres");
             users.seed("Admin Demo", "admin@demo.cl", password, Role.ADMIN);
             users.seed("Investigador Demo", "investigador@demo.cl", password, Role.INVESTIGADOR);
+            users.seed("Curador Demo", "curador@demo.cl", password, Role.CURADOR);
             users.seed("Cliente Demo", "cliente@demo.cl", password, Role.CLIENTE);
         };
     }

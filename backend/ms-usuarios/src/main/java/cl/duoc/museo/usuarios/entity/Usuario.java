@@ -18,5 +18,5 @@ public class Usuario {
     public boolean reduceMotion;
     public String language = "Español";
 
-    public enum Role { CLIENTE, ADMIN, INVESTIGADOR }
+    public enum Role { CLIENTE, ADMIN, INVESTIGADOR, CURADOR }
 }

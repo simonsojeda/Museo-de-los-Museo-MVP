@@ -37,14 +37,14 @@ public class CatalogoController {
 
     @PostMapping("/museums")
     @ResponseStatus(HttpStatus.CREATED)
-    @PreAuthorize("hasAnyRole('ADMIN','INVESTIGADOR')")
+    @PreAuthorize("hasAnyRole('ADMIN','INVESTIGADOR','CURADOR')")
     @SecurityRequirement(name = "bearerAuth")
     Museum create(@Valid @RequestBody MuseumInput input) {
         return catalog.save(null, input);
     }
 
     @PutMapping("/museums/{id}")
-    @PreAuthorize("hasAnyRole('ADMIN','INVESTIGADOR')")
+    @PreAuthorize("hasAnyRole('ADMIN','INVESTIGADOR','CURADOR')")
     @SecurityRequirement(name = "bearerAuth")
     Museum update(@PathVariable int id, @Valid @RequestBody MuseumInput input) {
         return catalog.save(id, input);
@@ -52,7 +52,7 @@ public class CatalogoController {
 
     @DeleteMapping("/museums/{id}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
-    @PreAuthorize("hasAnyRole('ADMIN','INVESTIGADOR')")
+    @PreAuthorize("hasAnyRole('ADMIN','INVESTIGADOR','CURADOR')")
     @SecurityRequirement(name = "bearerAuth")
     void delete(@PathVariable int id) {
         catalog.removeMuseum(id);

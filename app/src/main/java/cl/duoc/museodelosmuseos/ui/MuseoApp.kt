@@ -133,7 +133,7 @@ fun MuseoApp(vm: MuseoViewModel, weather: WeatherViewModel, onGetLocation: () ->
                 "login" -> LoginScreen(onLogin = { email,password,role -> vm.login(email,password,role) { if(it) navigate("dashboard") } }, onRegister = { navigate("register") })
                 "register" -> RegisterScreen(onRegister = { n,e,p,a -> vm.register(n,e,p,a) { if(it) navigate("dashboard") } }, onLogin = { navigate("login") })
                 "dashboard" -> user?.let { u -> Dashboard(u, museums, products, requests, go = { navigate(it) }, goMuseum = goMuseum, goProduct = goProduct) }
-                "map" -> MuseumMap(museums, user?.role == "ADMIN" || user?.role == "INVESTIGADOR", onSelect = goMuseum, onLocation = requestLocation, onSave = vm::saveMuseum)
+                "map" -> MuseumMap(museums, user?.role in listOf("ADMIN", "INVESTIGADOR", "CURADOR"), onSelect = goMuseum, onLocation = requestLocation, onSave = vm::saveMuseum)
                 "museumDetail" -> museums.firstOrNull { it.id == museumId }?.let { m ->
                     val coordinates = Coordinates(m.lat, m.lon)
                     val forecast by weather.state.collectAsStateWithLifecycle()
