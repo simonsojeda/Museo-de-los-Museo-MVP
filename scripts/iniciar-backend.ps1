@@ -1,4 +1,4 @@
-﻿param([switch]$SinCompilar, [ValidateSet('mariadb','mysql')][string]$Base = 'mariadb')
+﻿param([switch]$SinCompilar, [ValidateSet('mysql')][string]$Base = 'mysql')
 . (Join-Path $PSScriptRoot 'backend-comun.ps1')
 
 $java = if ($env:JAVA_HOME) {
@@ -14,15 +14,10 @@ if ((& $javac -version) -notmatch '^javac 17\b') {
 }
 $mysql = $env:MUSEO_SQL_CLIENT
 if (-not $mysql) {
-    $commandNames = if ($Base -eq 'mariadb') { @('mariadb', 'mysql') } else { @('mysql') }
-    $sqlCommand = Get-Command -Name $commandNames -ErrorAction SilentlyContinue | Select-Object -First 1
+    $sqlCommand = Get-Command -Name mysql -ErrorAction SilentlyContinue | Select-Object -First 1
     if ($sqlCommand) { $mysql = $sqlCommand.Source }
     if (-not $mysql -and $env:OS -eq 'Windows_NT') {
-        $mysql = if ($Base -eq 'mariadb') {
-            Join-Path ($env:SystemDrive + '\') 'xampp/mysql/bin/mysql.exe'
-        } else {
-            Join-Path $env:ProgramFiles 'MySQL/MySQL Server 8.4/bin/mysql.exe'
-        }
+        $mysql = Join-Path $env:ProgramFiles 'MySQL/MySQL Server 8.4/bin/mysql.exe'
     }
 }
 if (-not $mysql -or -not (Test-Path -LiteralPath $mysql)) {
@@ -81,15 +76,9 @@ foreach ($nombre in $ServiciosMuseo.Keys) {
 }
 
 $iniciados = @()
-$perfilAnterior = $env:SPRING_PROFILES_ACTIVE
 $eurekaAnterior = $env:EUREKA_URL
 if ($OffsetMuseo) {
     $env:EUREKA_URL = "http://localhost:$($ServiciosMuseo['eureka-server'])/eureka/"
-}
-if ($Base -eq 'mariadb') {
-    $env:SPRING_PROFILES_ACTIVE = (@($perfilAnterior -split ',' | Where-Object { $_ -and $_ -ne 'mariadb' }) + 'mariadb') -join ','
-} else {
-    $env:SPRING_PROFILES_ACTIVE = (@($perfilAnterior -split ',' | Where-Object { $_ -and $_ -ne 'mariadb' })) -join ','
 }
 try {
     foreach ($nombre in $ServiciosMuseo.Keys) {
@@ -105,6 +94,5 @@ try {
     & (Join-Path $PSScriptRoot 'detener-backend.ps1')
     throw
 } finally {
-    $env:SPRING_PROFILES_ACTIVE = $perfilAnterior
     $env:EUREKA_URL = $eurekaAnterior
 }

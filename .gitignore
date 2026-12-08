@@ -22,3 +22,11 @@ keystore.properties
 application-local.yml
 **/target/
 .backend-run/
+
+!.env.example
+*.log
+*.tmp
+*.swp
+Thumbs.db
+.cache/
+node_modules/
