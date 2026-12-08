@@ -1,5 +1,8 @@
 package cl.duoc.museodelosmuseos.data
 
+import io.mockk.coEvery
+import io.mockk.coVerify
+import io.mockk.mockk
 import java.io.IOException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
@@ -69,6 +72,21 @@ class WeatherViewModelTest {
     private val reading = WeatherReading(24.0, 49, "°C", "%", "14:00", "UTC")
     private val first = Coordinates(1.0, 2.0)
     private val second = Coordinates(3.0, 4.0)
+
+    @Test fun solicitaAlRepositorioLasCoordenadasSeleccionadas() = runTest {
+        Dispatchers.setMain(StandardTestDispatcher(testScheduler))
+        try {
+            val repository = mockk<WeatherRepository>()
+            coEvery { repository.current(first) } returns reading
+            val vm = WeatherViewModel(repository)
+            vm.load(first)
+            advanceUntilIdle()
+            assertEquals(WeatherState(first, WeatherStatus.Ready(reading)), vm.state.value)
+            coVerify(exactly = 1) { repository.current(first) }
+        } finally {
+            Dispatchers.resetMain()
+        }
+    }
 
     @Test fun emiteCargaEvitaDuplicadosYCancelaConsultaQueYaNoCorresponde() = runTest {
         Dispatchers.setMain(StandardTestDispatcher(testScheduler))
