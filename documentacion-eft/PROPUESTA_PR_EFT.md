@@ -13,6 +13,7 @@ Compose y MVVM usan Retrofit a través del Gateway, Eureka y tres servicios de n
 - 39 pruebas JVM de Android y 3 pruebas Java aprobadas.
 - JaCoCo cubre 485 de 502 líneas de lógica Android (96,61%). Ramas 195 de 255 (76,47%).
 - Android ensambla en las variantes debug, release y localDemo. Los cinco Maven empaquetan con JDK 17.
+- MySQL 8.4.7, Eureka, Gateway, Feign, cuatro roles, registro, perfil, CRUD con reinicio de Catálogo, Retrofit JVM y Swagger verificados. Open-Meteo respondió a Retrofit.
 - La matriz y los logs verificables están en `documentacion-eft`.
 
 ## Revisión pendiente

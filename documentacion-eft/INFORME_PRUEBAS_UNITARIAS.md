@@ -28,3 +28,11 @@ La API pública Open-Meteo respondió HTTP 200 y el cliente Retrofit de producci
 ## APK y compilación
 
 Las tareas `:app:assembleDebug`, `:app:assembleRelease`, `:app:assembleLocalDemo` y `:app:assembleDebugAndroidTest` terminaron correctamente. `apksigner` aceptó la firma v2 de desarrollo de debug. Release y localDemo se ensamblaron sin la llave académica y quedaron sin firma. No se ejecutó la instrumentación en un dispositivo. Los avisos de deprecación de iconos Compose se registraron durante la compilación.
+
+## Resultado de integración MySQL
+
+MySQL Community Server 8.4.7 ejecutó las migraciones de los tres servicios. Los cinco procesos alcanzaron `UP`; Eureka mostró los cuatro clientes, Gateway enrutó y Feign devolvió artículos. El Retrofit compilado de producción leyó museos y catálogo desde JVM contra ese Gateway. La prueba HTTP obtuvo cuatro sesiones, registró un Cliente y verificó su cambio de perfil. Curador publicó un aviso, mientras Investigador recibió 403 para esa operación y Curador recibió 403 en gestión de productos.
+
+El CRUD de museo devolvió POST 201, GET 200 y PUT 200. SQL y GET confirmaron el cambio tras reiniciar Catálogo. Después, DELETE devolvió 204, GET devolvió 404 y SELECT confirmó la ausencia. Durante el reinicio inicial el Gateway devolvió temporalmente 500 y 503. Al repetir se esperó la recuperación de la ruta y se obtuvo el resultado final. Swagger respondió en los tres servicios de negocio. Los puertos desplazados del ensayo evitaron usar puertos compartidos del entorno. Los puertos normales constan en el README.
+
+[Salida de verificación MySQL y Gateway](evidencias/integracion-mysql.txt).
